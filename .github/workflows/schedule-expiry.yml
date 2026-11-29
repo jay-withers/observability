@@ -21,6 +21,7 @@ permissions:
 jobs:
   expiry:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment: dev
     permissions:
       id-token: write
