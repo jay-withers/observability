@@ -22,10 +22,6 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Provider lock file — not committed for a reusable module (consumers generate
-# their own); commit it instead if you repurpose this repo as a root config.
-.terraform.lock.hcl
-
 # Saved plan output
 *.tfplan
 
