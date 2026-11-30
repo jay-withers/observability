@@ -32,13 +32,20 @@
 # when its newest row is over 36 hours old. A run that dies before it can post
 # (a failed login, a broken checkout) otherwise leaves nothing behind but a red
 # run: ops_events_silent can't see it while these daily rows keep coming.
-# Drift is tracked per root, the others per Kind. A root whose drift check is
-# removed reads `overdue` until it ages out of the 30 days, as a deleted job
-# does.
+# Drift is tracked per root (`repo/directory`). A root whose repo no longer
+# exists under that name (renamed, archived or deleted: gym-log/terraform
+# after the rename to health) reads `removed`, as a deleted job does, until it
+# ages out of the 30 days; the live repos are listed with `gh repo list`
+# first, and an empty list fails the run. A root whose drift check is removed
+# from a repo that still exists reads `overdue` until then.
 #
 # The workspace is read with `az rest` against the Log Analytics query API,
 # and the live jobs from Resource Graph: the caller's identity needs Reader
-# on the subscription (read on the workspace alone isn't enough).
+# on the subscription (read on the workspace alone isn't enough). The repos
+# are the owner's in $GITHUB_REPOSITORY_OWNER (jay-withers by default), read
+# with whatever token `gh` has: they are public, so any token will do. A repo
+# made private would be invisible to the workflow's token and its drift root
+# would read `removed`; github-repos makes every repo public.
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
@@ -55,6 +62,18 @@ live="$(az rest --method post \
   --body "$graph" | jq -c '[.data[].name]')"
 if [[ "$live" == "[]" ]]; then
   echo "Resource Graph lists no Container Apps jobs in $subscription; refusing to mark every job removed" >&2
+  exit 1
+fi
+
+owner="${GITHUB_REPOSITORY_OWNER:-jay-withers}"
+# A GitHub outage shouldn't cost the job heartbeats: without the list, no
+# drift root reads `removed` (repos_known false), as before the list existed.
+repos_known=true
+if ! repos="$(gh repo list "$owner" --no-archived --limit 1000 --json name | jq -c '[.[].name]')"; then
+  echo "gh repo list $owner failed; no drift root is marked removed this run" >&2
+  repos_known=false repos='[]'
+elif [[ "$repos" == "[]" ]]; then
+  echo "gh lists no repositories for $owner; refusing to mark every drift root removed" >&2
   exit 1
 fi
 
@@ -88,18 +107,22 @@ let deploys = Deployments_CL
         strcat("Last deploy row ", format_datetime(lastdeploy, "yyyy-MM-dd HH:mm"), " UTC. Overdue after 14 days."));
 let checks = OpsEvents_CL
   | where Kind in ("drift", "cost-feed", "expiry", "session")
-  | extend Check = iff(Kind == "drift", strcat("drift ", Name), Kind)
-  | summarize lastrow = max(TimeGenerated) by Check
+  | extend Check = iff(Kind == "drift", strcat("drift ", Name), Kind),
+      removed = repos_known and Kind == "drift" and tostring(split(Name, "/")[0]) !in~ (repos)
+  | summarize lastrow = max(TimeGenerated) by Check, removed
   | project Name = strcat("check: ", Check),
-      Status = iff(now() - lastrow > 36h, "overdue", "ok"),
-      Detail = strcat("Last row ", format_datetime(lastrow, "yyyy-MM-dd HH:mm"),
-        " UTC. Overdue after 36h (a daily check).");
+      Status = case(removed, "removed", now() - lastrow > 36h, "overdue", "ok"),
+      Detail = iff(removed,
+        strcat("Its repo no longer exists under that name. Last row ", format_datetime(lastrow, "yyyy-MM-dd HH:mm"),
+          " UTC; listed until it ages out of 30 days of rows."),
+        strcat("Last row ", format_datetime(lastrow, "yyyy-MM-dd HH:mm"),
+          " UTC. Overdue after 36h (a daily check)."));
 union jobs, deploys, checks
 | order by Name asc
 KQL
 
 # The live names go in as a KQL dynamic literal: JSON is valid there.
-body="$(jq -n --arg q "let live = dynamic($live);"$'\n'"$query" '{query: $q, timespan: "P30D"}')"
+body="$(jq -n --arg q "let live = dynamic($live);"$'\n'"let repos = dynamic($repos);"$'\n'"let repos_known = $repos_known;"$'\n'"$query" '{query: $q, timespan: "P30D"}')"
 result="$(az rest --method post \
   --url "https://api.loganalytics.io/v1/workspaces/$workspace/query" \
   --resource https://api.loganalytics.io --body "$body")"
