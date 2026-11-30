@@ -12,14 +12,16 @@ WORKDIR /src
 
 # The project files and lock files first, so a code change reuses the
 # restore layer. --locked-mode: the image installs exactly what CI tested.
+# The packages stay in that layer, deliberately not in a cache mount: a mount
+# lives only on the machine that ran the restore, so when CI reused the layer
+# from its build cache on a fresh runner, the mount was empty and publish
+# --no-restore failed with NETSDK1064 on any change to src/ alone.
 COPY global.json Directory.Build.props Obsview.slnx ./
 COPY src/Obsview/Obsview.csproj src/Obsview/packages.lock.json src/Obsview/
-RUN --mount=type=cache,target=/root/.nuget/packages \
-    dotnet restore src/Obsview/Obsview.csproj --locked-mode
+RUN dotnet restore src/Obsview/Obsview.csproj --locked-mode
 
 COPY src ./src
-RUN --mount=type=cache,target=/root/.nuget/packages \
-    dotnet publish src/Obsview/Obsview.csproj --configuration Release --no-restore --output /out
+RUN dotnet publish src/Obsview/Obsview.csproj --configuration Release --no-restore --output /out
 
 # The chart library, fetched here rather than committed: at ~1 MB it is over
 # the repo's 500 KB large-file hook, and a CDN at runtime would need the CSP
