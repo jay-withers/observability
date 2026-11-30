@@ -98,7 +98,10 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   for a weekly job, which is why this isn't an Azure Monitor rule. It also
   records a `check:` heartbeat for each daily check that writes `OpsEvents_CL`
   (each root's drift, cost-feed, expiry, session), `overdue` after 36 hours
-  without a row, so a run that dies before it can post isn't silent.
+  without a row, so a run that dies before it can post isn't silent. A drift
+  root whose repo is renamed, archived or deleted (health's old
+  `gym-log/terraform`) reads `removed` instead: `gh repo list` gives the live
+  repos.
   `scripts/post-ops-events.sh` posts the rows for every scheduled check.
 - **Session resources are checked here, nightly.** `schedule-session-resources.yml`
   runs `scripts/check-session-resources.sh`, one Resource Graph query for
