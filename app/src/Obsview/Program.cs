@@ -11,7 +11,7 @@ using Obsview.Web;
 var builder = WebApplication.CreateBuilder(args);
 
 // The app's own settings: a local run's `.env` (OBSVIEW_ENV_FILE, which
-// `make app-run` points at app/.env, or ./.env), then the environment, which
+// `make run` points at the repo root's .env, or ./.env), then the environment, which
 // always wins. A configuration of their own, not the host's: the host's
 // strips the ASPNETCORE_ and DOTNET_ prefixes, so its "ENVIRONMENT" would be
 // ASPNETCORE_ENVIRONMENT when ENVIRONMENT is unset, and the KQL would filter
