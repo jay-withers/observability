@@ -65,9 +65,9 @@ How it works:
 - **A passcode gate**, the same signed-cookie scheme as health, from
   `APP_PASSCODE`.
 
-Run it locally with `make app-run` (add `PORT=` if 8000 is taken). With no
+Run it locally with `make run` (add `PORT=` if 8000 is taken). With no
 `WORKSPACE_ID` it serves generated demo data under a banner. Put
-`WORKSPACE_ID=<customer id>` in `app/.env` after `az login` to read the real
+`WORKSPACE_ID=<customer id>` in `.env` (from `.env.example`) after `az login` to read the real
 tables as yourself. The passcode is `local` unless `APP_PASSCODE` says
 otherwise. `make test` builds the app with warnings as errors and runs its
 tests along with the check scripts' tests; `make app-lint` checks its
@@ -179,8 +179,9 @@ uses it.
 make install          # mise tools and pre-commit hooks
 make lint             # every hook against every file
 make test             # the app's build and tests and the check scripts' tests (Azure stubbed out)
+make typecheck        # the app's build with warnings as errors, as CI builds it
 make app-lint         # dotnet format --verify-no-changes over the app
-make app-run          # serve obsview locally (demo data unless app/.env sets WORKSPACE_ID)
+make run              # serve obsview locally (demo data unless .env sets WORKSPACE_ID)
 make validate         # terraform init (no backend) + validate
 make init             # terraform init against dev's backend
 make fmt              # terraform fmt -recursive
@@ -190,6 +191,8 @@ make outputs          # this deployment's outputs
 make build            # build the obsview image for linux/amd64
 make push             # push it to ghcr.io (needs write:packages)
 make deploy IMAGE_TAG=vX.Y.Z
+make logs             # tail obsview's logs
+make secrets          # says there's nothing to set: Terraform generates the passcode
 make deployed-tag     # the image tag live on obsview
 make smoke IMAGE_TAG=vX.Y.Z
 make url              # obsview's URL
@@ -229,7 +232,7 @@ A view is one KQL query for raw rows (`Kql` and `Window` in its class under
 `app/src/Obsview/`) and a pure function that turns them into tiles and chart
 data (`Build`), with its tests in `app/tests/Obsview.Tests/`. The page is a
 Razor view under `app/src/Obsview/Views/`; the charts are drawn by
-`wwwroot/static/app.js` from the JSON the view embeds. `make app-run` serves
+`wwwroot/static/app.js` from the JSON the view embeds. `make run` serves
 it on demo data.
 
 The home page, `/`, is a tile for each of the pages, **Apps**, **SLOs**,

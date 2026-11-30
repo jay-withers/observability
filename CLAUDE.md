@@ -141,7 +141,7 @@ and workspace resolved by name, never by remote state.
   `app.css` were carried over unchanged from the Python app; the views emit
   the same `data-chart`/`data-group` hooks they read.
 - **No `WORKSPACE_ID` means demo data** (`Demo.cs`), under a banner, so
-  `make app-run` and the route tests need no Azure. A new table a view reads
+  `make run` and the route tests need no Azure. A new table a view reads
   needs demo rows there too.
 - **Jobs and ops reads "now" as each check's latest row in 48 hours**, and
   counts as problems exactly the statuses Grafana did (`Ops.Problems`). A
