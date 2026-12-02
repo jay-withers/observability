@@ -46,12 +46,15 @@ public sealed record Finding(
     public bool NoReason => Accepted && Summary is "" or Vulnerabilities.NoReason;
 
     /// <summary>
-    /// A Trivy CVE the distro has published no fixed version for: nothing to
-    /// do but wait for one, so it is shown as background, never as the
-    /// headline. Every other open finding (a Trivy CVE with a fix, any
-    /// CodeQL, Dependabot or other tool's alert) is actionable.
+    /// A Trivy CVE with no fixed version published upstream: nothing to do
+    /// but wait for one, so it is shown as background, never as the
+    /// headline. It must name a CVE or advisory: Trivy's secret and
+    /// misconfiguration findings have no fixed version either, and a key
+    /// baked into an image is to act on. Every other open finding (a Trivy
+    /// CVE with a fix, any CodeQL, Dependabot or other tool's alert) is
+    /// actionable.
     /// </summary>
-    public bool WaitingUpstream => Tool == "trivy" && !Fixable && !Accepted;
+    public bool WaitingUpstream => Tool == "trivy" && CveId.Length > 0 && !Fixable && !Accepted;
 }
 
 /// <summary>

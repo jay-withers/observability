@@ -312,11 +312,12 @@ stays in Azure Monitor: these pages only show the figures.
 run, worst first. Each tile leads with what can be acted on: the open
 findings to act on, how many of those are critical or high, and a badge for
 the worst of them. Beneath, as background, are the findings *waiting
-upstream*, Trivy CVEs the distro has published no fixed version for (with
+upstream*, Trivy CVEs with no fixed version published upstream (with
 their critical and high split), then its checkov waivers and the count per
 tool. A repository whose only findings are waiting upstream reads "Nothing to
 act on" under a neutral "waiting upstream" badge. Every other open finding is
-actionable: a Trivy CVE with a fix, and every CodeQL and Dependabot alert.
+actionable: a Trivy CVE with a fix, a Trivy secret or misconfiguration
+(no CVE), and every CodeQL and Dependabot alert.
 Repositories sort by their worst actionable finding, then by what is waiting;
 the line above the tiles gives the critical and high to act on and how many
 more are waiting. Under them is a tile per app with

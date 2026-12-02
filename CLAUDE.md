@@ -273,8 +273,8 @@ and workspace resolved by name, never by remote state.
   banner. With no complete run at all, every Security surface says there is
   no feed data, never anything that reads as clean. Waivers
   (`State == "accepted"`) are listed apart and never counted as open. An
-  open Trivy row with `Fixable` false is *waiting upstream*
-  (`Finding.WaitingUpstream`): the distro has no fixed version, so it is
+  open Trivy row with a `CveId` and `Fixable` false is *waiting upstream*
+  (`Finding.WaitingUpstream`): no fixed version is published upstream, so it is
   shown beneath, in a neutral colour, and never sets a repo's badge, its
   headline count, the summary's or home tile's critical and high, or (beyond
   a tiebreak) its order. Every other open finding is actionable
