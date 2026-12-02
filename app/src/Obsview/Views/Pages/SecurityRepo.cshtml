@@ -16,7 +16,7 @@ else if (r is null)
 }
 else
 {
-<p class="lede">@SecurityHtml.Badge(r.Worst, r.Label) · @r.Open.Count open, @r.Fixable with a fix, from the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now).@if (Apps.Find(r.Repo) is { } app && app.Slug == r.Repo) {<text> Deploys, checks and errors are on <a href="/apps/@app.Slug?days=@days">its app page</a>.</text>}</p>
+<p class="lede">@SecurityHtml.Badge(r.Worst, r.Label) · @r.Actionable.Count to act on, @r.Waiting.Count waiting upstream, from the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now).@if (Apps.Find(r.Repo) is { } app && app.Slug == r.Repo) {<text> Deploys, checks and errors are on <a href="/apps/@app.Slug?days=@days">its app page</a>.</text>}</p>
 @if (v.Unfinished is { } partial)
 {
 <p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
@@ -26,10 +26,10 @@ else
 <p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
 }
 <nav class="jump" aria-label="Sections">
-  <a href="#findings">Open findings</a><a href="#waivers">Accepted waivers</a>
+  <a href="#findings">To act on</a><a href="#waiting">Waiting upstream</a><a href="#waivers">Accepted waivers</a>
 </nav>
 
-<h2 class="section-title" id="findings">Open findings</h2>
+<h2 class="section-title" id="findings">To act on</h2>
 <div class="card">
   @if (r.Open.Count == 0 && r.Unscanned)
   {
@@ -39,26 +39,26 @@ else
   {
   <p class="empty">No open code scanning or Dependabot alerts.</p>
   }
+  else if (r.Actionable.Count == 0)
+  {
+  <p class="empty">Nothing to act on: every open finding is waiting on an upstream fix.</p>
+  }
   else
   {
-  <div class="table-scroll">
-  <table class="findings">
-    <thead><tr><th scope="col">Severity</th><th scope="col">Tool</th><th scope="col">CVE or rule</th><th scope="col">Package</th><th scope="col">Fix</th><th scope="col">Location</th></tr></thead>
-    <tbody>
-      @foreach (var f in r.Open)
-      {
-      <tr>
-        <td>@SecurityHtml.Badge(f.Severity, f.Severity.Length > 0 ? f.Severity : "unknown")</td>
-        <td>@f.Tool</td>
-        <td>@if (f.Link is { } link) {<a href="@link" rel="noopener" target="_blank">@f.Id</a>} else {@f.Id}@if (f.Summary.Length > 0) {<br><small>@f.Summary</small>}</td>
-        <td>@f.Package</td>
-        <td>@(f.Fixable ? "yes" : "no")</td>
-        <td><code class="sample">@f.Location</code></td>
-      </tr>
-      }
-    </tbody>
-  </table>
-  </div>
+  @await Html.PartialAsync("_Findings", r.Actionable)
+  }
+</div>
+
+<h2 class="section-title" id="waiting">Waiting upstream</h2>
+<div class="card">
+  @if (r.Waiting.Count == 0)
+  {
+  <p class="empty">No Trivy CVEs waiting on an upstream fix.</p>
+  }
+  else
+  {
+  <p class="sub">Trivy CVEs the distro has published no fixed version for yet. Nothing to do but rebuild once one lands, so they never raise its severity.</p>
+  @await Html.PartialAsync("_Findings", r.Waiting)
   }
 </div>
 

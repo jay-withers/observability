@@ -315,12 +315,13 @@ table.objectives td:last-child, table.objectives th:last-child { text-align: rig
 table.objectives small { color: var(--muted); }
 
 /* --- security: /security's tiles and /security/<repo>'s tables ------------- */
-/* Severity dots, always beside the severity word. Waivers and notes are
-   neutral: an accepted skip is not a problem to colour. */
+/* Severity dots, always beside the severity word. Waivers, notes and
+   findings waiting on an upstream fix are neutral: none is a problem
+   anyone here can act on. */
 .sev-critical { --dot: var(--status-critical); }
 .sev-high { --dot: var(--status-serious); }
 .sev-medium { --dot: var(--status-warning); }
-.sev-low, .sev-note, .sev-waived { --dot: var(--status-neutral); }
+.sev-low, .sev-note, .sev-waived, .sev-waiting { --dot: var(--status-neutral); }
 /* Not scanned is a gap to close, not a severity: the warning colour. */
 .sev-unscanned { --dot: var(--status-warning); }
 .sev-clean { --dot: var(--status-good); }

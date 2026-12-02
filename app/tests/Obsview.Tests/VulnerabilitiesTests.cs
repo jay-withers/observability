@@ -165,8 +165,8 @@ public class VulnerabilitiesTests
             Row("finances", "dependabot", "high"),
             Row("finances", "dependabot", "high"),
             Row("market-agent", "dependabot", "high"),
-            Row("dev-containers", "trivy", "critical"),
-            Row("dev-containers", "trivy", "low"));
+            Row("dev-containers", "trivy", "critical", fixable: true),
+            Row("dev-containers", "trivy", "low", fixable: true));
         Assert.Equal(["dev-containers", "finances", "market-agent", "health", "career"], view.Repos.Select(r => r.Repo));
         Assert.Equal(1, view.Critical);
         Assert.Equal(3, view.High);
@@ -184,9 +184,76 @@ public class VulnerabilitiesTests
         // Of equal severity, the fixable one first.
         Assert.Equal("dependabot", repo.Open[1].Tool);
         Assert.Equal(3, repo.Fixable);
-        Assert.Equal(2, repo.Count("high"));
+        Assert.Equal(2, repo.ActionableCount("high"));
         Assert.Equal(2, repo.ByTool["trivy"]);
         Assert.Equal("critical", repo.Worst);
+    }
+
+    [Theory]
+    [InlineData("trivy", false, true)]
+    [InlineData("trivy", true, false)]
+    [InlineData("codeql", false, false)]
+    [InlineData("dependabot", false, false)]
+    [InlineData("sometool", false, false)]
+    public void Only_a_trivy_finding_with_no_fix_is_waiting_upstream(string tool, bool fixable, bool waiting) =>
+        Assert.Equal(waiting, Build(Row("health", tool, "high", fixable: fixable)).Repos.Single().Open.Single().WaitingUpstream);
+
+    [Fact]
+    public void Open_findings_split_into_actionable_and_waiting_upstream()
+    {
+        var view = Build(
+            Row("dev-containers", "trivy", "critical", fixable: true),
+            Row("dev-containers", "trivy", "critical"),
+            Row("dev-containers", "trivy", "high"),
+            Row("dev-containers", "trivy", "high"),
+            Row("dev-containers", "dependabot", "high"),
+            Row("dev-containers", "codeql", "medium"));
+        var repo = view.Repos.Single();
+        Assert.Equal(6, repo.Open.Count);
+        Assert.Equal(["critical", "high", "medium"], repo.Actionable.Select(f => f.Severity));
+        Assert.Equal(["critical", "high", "high"], repo.Waiting.Select(f => f.Severity));
+        Assert.Equal((1, 1), (repo.ActionableCount("critical"), repo.ActionableCount("high")));
+        Assert.Equal((1, 2), (repo.WaitingCount("critical"), repo.WaitingCount("high")));
+        Assert.Equal("critical", repo.Worst);
+        Assert.Equal((1, 1), (view.Critical, view.High));
+        Assert.Equal((1, 2, 3), (view.WaitingCritical, view.WaitingHigh, view.Waiting));
+    }
+
+    [Fact]
+    public void The_badge_is_the_worst_actionable_severity_not_the_worst_waiting()
+    {
+        var repo = Build(
+            Row("dev-containers", "trivy", "critical"),
+            Row("dev-containers", "dependabot", "low")).Repos.Single();
+        Assert.Equal("low", repo.Worst);
+        Assert.Equal("worst low", repo.Label);
+    }
+
+    [Fact]
+    public void A_repo_with_only_findings_waiting_upstream_reads_waiting_not_critical()
+    {
+        var repo = Build(Row("dev-containers", "trivy", "critical"), Row("dev-containers", "trivy", "high")).Repos.Single();
+        Assert.Empty(repo.Actionable);
+        Assert.Equal(Vulnerabilities.Waiting, repo.Worst);
+        Assert.Equal("waiting upstream", repo.Label);
+        Assert.Equal("sev-waiting", Vulnerabilities.Tone(repo.Worst));
+    }
+
+    [Fact]
+    public void Repos_sort_by_actionable_severity_then_by_what_is_waiting()
+    {
+        var view = Build(
+            Row("clean", "none", ""),
+            Row("toolchain", Vulnerabilities.Unscanned, ""),
+            Row("few-waiting", "trivy", "high"),
+            Row("many-waiting", "trivy", "critical"),
+            Row("many-waiting", "trivy", "high"),
+            Row("low-only", "codeql", "low"),
+            Row("high-a", "dependabot", "high"),
+            Row("high-b", "dependabot", "high"),
+            Row("high-b", "trivy", "critical"));
+        // high-b's waiting critical breaks its tie with high-a, but never lifts it above an actionable critical.
+        Assert.Equal(["high-b", "high-a", "low-only", "toolchain", "many-waiting", "few-waiting", "clean"], view.Repos.Select(r => r.Repo));
     }
 
     [Fact]

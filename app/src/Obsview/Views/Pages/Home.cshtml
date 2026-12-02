@@ -164,6 +164,11 @@
       @* Nothing critical or high among what was scanned, but not everything was. *@
       <span class="badge sev-unscanned">@sec.Unscanned not scanned</span>
       }
+      else if (sec.WaitingCritical + sec.WaitingHigh > 0)
+      {
+      @* Nothing critical or high to act on, only what waits on an upstream fix. *@
+      <span class="badge sev-waiting">@(sec.WaitingCritical + sec.WaitingHigh) waiting upstream</span>
+      }
       else
       {
       <span class="badge sev-clean">no critical or high</span>
@@ -178,8 +183,8 @@
       }
     </div>
     <div class="value">@(sec.Critical + sec.High)</div>
-    <div class="label">critical or high open</div>
-    <div class="meta foot">@sec.Repos.Count repos · @sec.Fixable fixable · @sec.Waivers waiver@(Fmt.S(sec.Waivers))@if (sec.Unscanned > 0) {<text> · @sec.Unscanned not scanned</text>}</div>
+    <div class="label">critical or high to act on</div>
+    <div class="meta foot">@sec.Repos.Count repos · @sec.Fixable fixable · @sec.Waiting waiting upstream · @sec.Waivers waiver@(Fmt.S(sec.Waivers))@if (sec.Unscanned > 0) {<text> · @sec.Unscanned not scanned</text>}</div>
     }
   </a>
 </div>

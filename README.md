@@ -267,7 +267,7 @@ The home page, `/`, is a tile for each of the pages, **Apps**, **SLOs**,
 **Platform**, **Overall** and **Security**, with its headline: the apps'
 deploys, problems and errors, how many apps are within their error budgets,
 the platform's problems now and errors, the month's spend against the
-budget, and the critical and high findings open.
+budget, and the critical and high findings there is something to do about.
 `/apps` has a tile per app and,
 under them, every app's deploys together (deploys are all apps': only
 container-apps-deploy records them). Each app has its own page,
@@ -309,14 +309,23 @@ stays in Azure Monitor: these pages only show the figures.
 ## Security
 
 `/security` is a tile per repository from the vulnerability feed's latest
-run, worst first: its open findings, how many are critical or high, how many
-have a fix, and its checkov waivers. Under them is a tile per app with
+run, worst first. Each tile leads with what can be acted on: the open
+findings to act on, how many of those are critical or high, and a badge for
+the worst of them. Beneath, as background, are the findings *waiting
+upstream*, Trivy CVEs the distro has published no fixed version for (with
+their critical and high split), then its checkov waivers and the count per
+tool. A repository whose only findings are waiting upstream reads "Nothing to
+act on" under a neutral "waiting upstream" badge. Every other open finding is
+actionable: a Trivy CVE with a fix, and every CodeQL and Dependabot alert.
+Repositories sort by their worst actionable finding, then by what is waiting;
+the line above the tiles gives the critical and high to act on and how many
+more are waiting. Under them is a tile per app with
 security-testing's latest weekly passive ZAP scan: its alerts per risk level
-and when it ran. Open a repository for `/security/<repo>`: each open finding
-(severity, tool, CVE or rule, package, whether a fix exists, where, and a
-link to the alert on GitHub), and its accepted waivers apart (the check, the
-reason its comment gives, flagged when there is none, and a link to the
-line).
+and when it ran. Open a repository for `/security/<repo>`: its findings to
+act on, then those waiting upstream, each with its severity, tool, CVE or
+rule, package, whether a fix exists, where, and a link to the alert on
+GitHub, and its accepted waivers apart (the check, the reason its comment
+gives, flagged when there is none, and a link to the line).
 
 | Source | What | Table |
 | --- | --- | --- |

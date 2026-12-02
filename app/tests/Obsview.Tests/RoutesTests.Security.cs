@@ -219,7 +219,7 @@ public partial class RoutesTests
     public async Task Home_still_says_critical_first_when_repos_are_also_unscanned()
     {
         var rows = VulnerabilitiesTests.Complete([
-            VulnerabilitiesTests.Row("health", "trivy", "critical"),
+            VulnerabilitiesTests.Row("health", "trivy", "critical", fixable: true),
             VulnerabilitiesTests.Row("toolchain", Vulnerabilities.Unscanned, ""),
         ]);
         using var app = new TestApp { Source = Only("Vulnerabilities_CL", rows), Clock = Clocks.At("2026-12-02T12:00:00Z") };

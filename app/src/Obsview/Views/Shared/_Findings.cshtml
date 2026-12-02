@@ -1,0 +1,20 @@
+@model IReadOnlyList<Finding>
+@* The open-findings table, shared by the repo page's actionable findings and those waiting upstream. *@
+<div class="table-scroll">
+<table class="findings">
+  <thead><tr><th scope="col">Severity</th><th scope="col">Tool</th><th scope="col">CVE or rule</th><th scope="col">Package</th><th scope="col">Fix</th><th scope="col">Location</th></tr></thead>
+  <tbody>
+    @foreach (var f in Model)
+    {
+    <tr>
+      <td>@SecurityHtml.Badge(f.Severity, f.Severity.Length > 0 ? f.Severity : "unknown")</td>
+      <td>@f.Tool</td>
+      <td>@if (f.Link is { } link) {<a href="@link" rel="noopener" target="_blank">@f.Id</a>} else {@f.Id}@if (f.Summary.Length > 0) {<br><small>@f.Summary</small>}</td>
+      <td>@f.Package</td>
+      <td>@(f.Fixable ? "yes" : "no")</td>
+      <td><code class="sample">@f.Location</code></td>
+    </tr>
+    }
+  </tbody>
+</table>
+</div>
