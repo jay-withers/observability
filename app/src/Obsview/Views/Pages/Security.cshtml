@@ -1,17 +1,5 @@
 @model SecurityPage
 @{ var days = Model.Days; var v = Model.View; }
-@functions {
-    private static Microsoft.AspNetCore.Html.IHtmlContent Badge(string level, string text)
-    {
-        var html = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
-        html.AppendHtml("<span class=\"badge ");
-        html.Append(Vulnerabilities.Tone(level));
-        html.AppendHtml("\">");
-        html.Append(text);
-        html.AppendHtml("</span>");
-        return html;
-    }
-}
 <h1>Security</h1>
 <p class="lede">Each repository's open findings from code scanning (Trivy, CodeQL) and Dependabot, and the checkov checks it skips, worst first, then each app's latest passive ZAP scan. Open a repository for its findings.</p>
 <nav class="jump" aria-label="Sections">
@@ -39,7 +27,7 @@ else
   {
   <a class="card nav-tile" href="/security/@r.Repo?days=@days">
     <div class="head"><span class="title">@r.Title</span><span class="go" aria-hidden="true">›</span></div>
-    <div>@Badge(r.Worst, r.Worst == Vulnerabilities.Clean ? "clean" : $"worst {r.Worst}")</div>
+    <div>@SecurityHtml.Badge(r.Worst, r.Worst == Vulnerabilities.Clean ? "clean" : $"worst {r.Worst}")</div>
     @if (r.Open.Count == 0)
     {
     <div class="value small">No open findings</div>
@@ -72,7 +60,7 @@ else
   {
   <div class="card nav-tile">
     <div class="head"><span class="title">@s.Title</span></div>
-    <div>@if (s.Status != "completed") {@Badge("critical", $"scan {s.Status}")} else {@Badge(s.Worst, s.Worst == Vulnerabilities.Clean ? "no alerts" : $"worst {s.Worst.ToLowerInvariant()}")}@if (s.OverThreshold) {<text> </text>@Badge("high", "over threshold")}</div>
+    <div>@if (s.Status != "completed") {@SecurityHtml.Badge("critical", $"scan {s.Status}")} else {@SecurityHtml.Badge(s.Worst, s.Worst == Vulnerabilities.Clean ? "no alerts" : $"worst {s.Worst.ToLowerInvariant()}")}@if (s.OverThreshold) {<text> </text>@SecurityHtml.Badge("high", "over threshold")}</div>
     <ul class="slis">
       @foreach (var risk in Vulnerabilities.RiskLevels)
       {

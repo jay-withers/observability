@@ -1,17 +1,5 @@
 @model SecurityRepoPage
 @{ var days = Model.Days; var r = Model.Repo; var v = Model.View; }
-@functions {
-    private static Microsoft.AspNetCore.Html.IHtmlContent Badge(string level, string text)
-    {
-        var html = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
-        html.AppendHtml("<span class=\"badge ");
-        html.Append(Vulnerabilities.Tone(level));
-        html.AppendHtml("\">");
-        html.Append(text);
-        html.AppendHtml("</span>");
-        return html;
-    }
-}
 <p class="crumb"><a href="/security?days=@days">Security</a> ›</p>
 <h1>@(r?.Title ?? Model.Name)</h1>
 @if (r is null)
@@ -20,7 +8,7 @@
 }
 else
 {
-<p class="lede">@Badge(r.Worst, r.Worst == Vulnerabilities.Clean ? "clean" : $"worst {r.Worst}") · @r.Open.Count open, @r.Fixable with a fix, from the feed's run of @Deployments.FormatAgo(v!.Read!.Value, Model.Now).@if (Apps.Find(r.Repo) is { } app && app.Slug == r.Repo) {<text> Deploys, checks and errors are on <a href="/apps/@app.Slug?days=@days">its app page</a>.</text>}</p>
+<p class="lede">@SecurityHtml.Badge(r.Worst, r.Worst == Vulnerabilities.Clean ? "clean" : $"worst {r.Worst}") · @r.Open.Count open, @r.Fixable with a fix, from the feed's run of @Deployments.FormatAgo(v!.Read!.Value, Model.Now).@if (Apps.Find(r.Repo) is { } app && app.Slug == r.Repo) {<text> Deploys, checks and errors are on <a href="/apps/@app.Slug?days=@days">its app page</a>.</text>}</p>
 @if (v.Stale)
 {
 <p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
@@ -44,7 +32,7 @@ else
       @foreach (var f in r.Open)
       {
       <tr>
-        <td>@Badge(f.Severity, f.Severity.Length > 0 ? f.Severity : "unknown")</td>
+        <td>@SecurityHtml.Badge(f.Severity, f.Severity.Length > 0 ? f.Severity : "unknown")</td>
         <td>@f.Tool</td>
         <td>@if (f.Link is { } link) {<a href="@link" rel="noopener" target="_blank">@f.Id</a>} else {@f.Id}@if (f.Summary.Length > 0) {<br><small>@f.Summary</small>}</td>
         <td>@f.Package</td>
@@ -75,7 +63,7 @@ else
       {
       <tr>
         <td>@w.RuleId</td>
-        <td>@if (w.NoReason) {@Badge("medium", Vulnerabilities.NoReason)} else {@w.Summary}</td>
+        <td>@if (w.NoReason) {@SecurityHtml.Badge("medium", Vulnerabilities.NoReason)} else {@w.Summary}</td>
         <td>@if (w.Link is { } link) {<a href="@link" rel="noopener" target="_blank"><code class="sample">@w.Location</code></a>} else {<code class="sample">@w.Location</code>}</td>
       </tr>
       }
