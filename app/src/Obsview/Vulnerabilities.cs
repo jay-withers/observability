@@ -73,11 +73,15 @@ public sealed record RepoSecurity(
     IReadOnlyDictionary<string, int> ByTool,
     bool Unscanned = false)
 {
-    /// <summary>The open findings someone can act on now, worst first.</summary>
-    public IReadOnlyList<Finding> Actionable { get; } = [.. Open.Where(f => !f.WaitingUpstream)];
+    /// <summary>
+    /// The open findings someone can act on now, worst first. Computed from
+    /// <see cref="Open"/> on each read, so a <c>with</c> copy and record
+    /// equality follow it: a repo's findings are a few thousand at most.
+    /// </summary>
+    public IReadOnlyList<Finding> Actionable => [.. Open.Where(f => !f.WaitingUpstream)];
 
-    /// <summary>The open findings waiting on an upstream fix, worst first.</summary>
-    public IReadOnlyList<Finding> Waiting { get; } = [.. Open.Where(f => f.WaitingUpstream)];
+    /// <summary>The open findings waiting on an upstream fix, worst first, computed as <see cref="Actionable"/> is.</summary>
+    public IReadOnlyList<Finding> Waiting => [.. Open.Where(f => f.WaitingUpstream)];
 
     public int ActionableCount(string severity) => Actionable.Count(f => f.Severity == severity);
 

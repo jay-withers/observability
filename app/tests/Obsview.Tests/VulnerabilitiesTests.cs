@@ -253,6 +253,17 @@ public class VulnerabilitiesTests
         Assert.Equal("sev-waiting", Vulnerabilities.Tone(repo.Worst));
     }
 
+    /// <summary>The split follows <c>Open</c>, in a <c>with</c> copy too.</summary>
+    [Fact]
+    public void The_split_follows_open_in_a_copy()
+    {
+        var repo = Build(Row("health", "trivy", "critical", cve: "CVE-2026-9"), Row("health", "dependabot", "high")).Repos.Single();
+        var copy = repo with { Open = [repo.Open[1]] };
+        Assert.Single(copy.Actionable);
+        Assert.Empty(copy.Waiting);
+        Assert.Equal(Vulnerabilities.Waiting, (repo with { Open = [repo.Open[0]] }).Worst);
+    }
+
     /// <summary>The badge and the order read unscanned before waiting, so they agree.</summary>
     [Fact]
     public void An_unscanned_repo_with_waiting_findings_reads_and_sorts_as_unscanned()
