@@ -154,4 +154,23 @@ public class OpsTests
     [Fact]
     public void Malformed_time_skips_the_row() =>
         Assert.Empty(Ops.Parse([Row(1, "drift", "r", "ok", ("TimeGenerated", "yesterday"))]));
+
+    [Fact]
+    public void A_failed_vulnerability_feed_is_a_platform_problem_in_its_own_section()
+    {
+        var view = Build(Row(1, "vuln-feed", "Vulnerabilities_CL", "failed"), Row(1, "cost-feed", "Costs_CL", "ok"));
+        Assert.Equal([("Vulnerabilities_CL", "failed")], view.Problems.Select(e => (e.Name, e.Status)));
+        var section = Assert.Single(view.Sections, s => s.Kind == "vuln-feed");
+        Assert.Equal("Vulnerability feed", section.Title);
+        Assert.Equal(1, section.Problems);
+        Assert.Equal("failed", section.Worst);
+        Assert.DoesNotContain(Apps.All, a => Apps.OwnsEvent(a, view.Problems[0]));
+    }
+
+    [Fact]
+    public void The_vulnerability_feed_always_reports()
+    {
+        Assert.Contains("vuln-feed", Obsview.Web.PagesController.AlwaysReport);
+        Assert.Equal(["Vulnerability feed"], Obsview.Web.PagesController.Silent(["session", "cost-feed"]));
+    }
 }

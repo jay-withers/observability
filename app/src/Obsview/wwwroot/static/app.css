@@ -274,9 +274,10 @@ code.sample { font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* --- page tiles: home's one per page, /apps' one per app ------------------- */
 .nav-tiles { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-/* Home's four: two by two, then one row. */
+/* Home's five: two a row, then three, then one row. */
 @media (min-width: 720px) { .nav-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .nav-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .nav-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .nav-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .nav-tile .value small.of { font-size: 15px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
 /* Two apps a row once a tile's meta line fits; one on a narrow phone. */
 @media (min-width: 480px) { .nav-tiles.apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -312,3 +313,21 @@ table.objectives th { text-align: left; font-size: 12px; font-weight: 500; color
 table.objectives td { padding: 8px 8px 8px 0; border-top: 1px solid var(--grid); vertical-align: top; }
 table.objectives td:last-child, table.objectives th:last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.objectives small { color: var(--muted); }
+
+/* --- security: /security's tiles and /security/<repo>'s tables ------------- */
+/* Severity dots, always beside the severity word. Waivers and notes are
+   neutral: an accepted skip is not a problem to colour. */
+.sev-critical { --dot: var(--status-critical); }
+.sev-high { --dot: var(--status-serious); }
+.sev-medium { --dot: var(--status-warning); }
+.sev-low, .sev-note, .sev-waived { --dot: var(--status-neutral); }
+/* Not scanned is a gap to close, not a severity: the warning colour. */
+.sev-unscanned { --dot: var(--status-warning); }
+.sev-clean { --dot: var(--status-good); }
+/* The DAST tiles open nothing, so they are divs laid out like the links. */
+div.nav-tile { display: flex; flex-direction: column; gap: 6px; min-height: 128px; }
+.table-scroll { overflow-x: auto; }
+table.findings { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.findings th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 0 10px 6px 0; white-space: nowrap; }
+table.findings td { padding: 8px 10px 8px 0; border-top: 1px solid var(--grid); vertical-align: top; }
+table.findings small { color: var(--ink-2); }

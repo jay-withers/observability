@@ -64,6 +64,9 @@ public sealed class HomePage : PageModel
     public IReadOnlyDictionary<string, int> SloTally { get; init; } = new Dictionary<string, int>();
 
     public int SloWindow { get; init; }
+
+    /// <summary>The vulnerability feed's latest run; null when its query failed.</summary>
+    public SecurityView? Security { get; init; }
 }
 
 public sealed class AppsPage : PageModel
@@ -141,6 +144,32 @@ public sealed class SloAppPage : PageModel
     public int WindowDays { get; init; }
 
     public override string Title => $"{App.Title} SLOs · Observability";
+}
+
+/// <summary>/security: a tile per repo and per scanned app. Null means that query failed.</summary>
+public sealed class SecurityPage : PageModel
+{
+    public SecurityView? View { get; init; }
+
+    public IReadOnlyList<DastScan>? Scans { get; init; }
+
+    public DateTimeOffset Now { get; init; }
+
+    public override string Title => "Security · Observability";
+}
+
+/// <summary>/security/&lt;repo&gt;: its findings and waivers. A null <see cref="Repo"/> means the query failed.</summary>
+public sealed class SecurityRepoPage : PageModel
+{
+    public required string Name { get; init; }
+
+    public RepoSecurity? Repo { get; init; }
+
+    public SecurityView? View { get; init; }
+
+    public DateTimeOffset Now { get; init; }
+
+    public override string Title => $"{Repo?.Title ?? Name} security · Observability";
 }
 
 // --- partials ---------------------------------------------------------------

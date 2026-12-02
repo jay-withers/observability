@@ -2,10 +2,10 @@
 
 Dashboards over the shared Log Analytics workspace, for every app on the
 [shared Container Apps environment](https://github.com/jay-withers/azure-container-apps):
-did the last deploy work, is the app healthy, are its jobs running, and what
-is it costing.
+did the last deploy work, is the app healthy, are its jobs running, what
+is it costing, and what is it vulnerable to.
 
-Three dashboards so far:
+Four dashboards so far:
 
 - **Deployments** (phase 1 of the observability plan), from the
   `Deployments_CL` table that
@@ -19,6 +19,10 @@ Three dashboards so far:
   service, and the nightly session-resource check. Figures are before any
   credit, so on the Visual Studio subscription they are what pay-as-you-go
   would charge.
+- **Security**, from `Vulnerabilities_CL` and security-testing's scan logs:
+  every repository's open code scanning (Trivy, CodeQL) and Dependabot
+  alerts, the checkov checks it skips, and each app's latest ZAP scan. See
+  [Security](#security).
 
 Later phases add app health and delivery.
 
@@ -97,7 +101,7 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   the job, so a deliberately deleted one doesn't alert. A log alert can look back only two days, too short
   for a weekly job, which is why this isn't an Azure Monitor rule. It also
   records a `check:` heartbeat for each daily check that writes `OpsEvents_CL`
-  (each root's drift, cost-feed, expiry, session), `overdue` after 36 hours
+  (each root's drift, cost-feed, vuln-feed, expiry, session), `overdue` after 36 hours
   without a row, so a run that dies before it can post isn't silent. A drift
   root whose repo is renamed, archived or deleted (health's old
   `gym-log/terraform`) reads `removed` instead: `gh repo list` gives the live
@@ -121,6 +125,13 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   stale. Both checks run as this repo's pipeline identity, whose subscription
   Reader is enough for Resource Graph and Cost Management. `make costs` prints
   the rows locally.
+- **Security findings are read here, daily.** `schedule-vulnerabilities.yml`
+  runs `scripts/check-vulnerabilities.sh` with a token from the
+  `jay-withers-security-feed` GitHub App and posts every repository's open
+  code scanning and Dependabot alerts, and its checkov skips, to
+  `Vulnerabilities_CL` (in chunks under the ingestion API's 1 MB limit). It
+  records a `vuln-feed` row in `OpsEvents_CL` like the cost feed, and
+  `make vulns` prints the rows locally with your own `gh` token.
 - **Alerting is not here.** It stays in Azure Monitor (azure-container-apps),
   so nothing depends on the app being awake.
 
@@ -158,6 +169,19 @@ In order, once:
    Re-run the failed deploy from step 2 (or `make deploy IMAGE_TAG=<release>`)
    to replace the placeholder with obsview.
 6. **`make url`**, and sign in with `make passcode`.
+7. **The security feed's GitHub App**, for `schedule-vulnerabilities`:
+   - Create a GitHub App named `jay-withers-security-feed` (Settings →
+     Developer settings → GitHub Apps → New), with no webhook and these
+     repository permissions, all **read-only**: Metadata, Contents, Code
+     scanning alerts and Dependabot alerts. Nothing else.
+   - Install it on **all repositories** of `jay-withers`, so a new repo is
+     read without another step.
+   - Generate a private key, then in this repo's **`dev` environment** add
+     the variable `SECURITY_FEED_APP_ID` (the app's ID) and the secret
+     `SECURITY_FEED_APP_KEY` (the whole `.pem`).
+   - Run `schedule-vulnerabilities` from the Actions tab once; `/security`
+     fills from its rows. The `Vulnerabilities_CL` table comes from
+     azure-container-apps, which must be applied first.
 
 ## The custom domain
 
@@ -205,6 +229,7 @@ make passcode         # obsview's passcode
 make expiry           # the TLS expiry rows schedule-expiry would record
 make sessions         # the session-resource rows schedule-session-resources would record
 make costs            # the Costs_CL rows schedule-costs would record
+make vulns            # the Vulnerabilities_CL rows schedule-vulnerabilities would record
 ```
 
 ## CI/CD
@@ -223,8 +248,8 @@ SHA, apart from the scheduled checks, which run this repo's scripts.
   shared smoke test and rollback, like any app.
 - **cd-terraform**: plans dev on merge and opens a `terraform-pending` issue;
   run it by hand to apply.
-- **schedule-expiry**, **schedule-heartbeats**, **schedule-session-resources**
-  and **schedule-costs**: the nightly and daily checks described in
+- **schedule-expiry**, **schedule-heartbeats**, **schedule-session-resources**,
+  **schedule-costs** and **schedule-vulnerabilities**: the nightly and daily checks described in
   [How it fits together](#how-it-fits-together). Each can also be run by hand.
 - **schedule-drift**: a nightly plan of dev, recorded in `OpsEvents_CL`.
 - **manual-terraform-unlock**: releases a stuck state lock.
@@ -239,9 +264,10 @@ Razor view under `app/src/Obsview/Views/`; the charts are drawn by
 it on demo data.
 
 The home page, `/`, is a tile for each of the pages, **Apps**, **SLOs**,
-**Platform** and **Overall**, with its headline: the apps' deploys, problems
-and errors, how many apps are within their error budgets, the platform's
-problems now and errors, and the month's spend against the budget.
+**Platform**, **Overall** and **Security**, with its headline: the apps'
+deploys, problems and errors, how many apps are within their error budgets,
+the platform's problems now and errors, the month's spend against the
+budget, and the critical and high findings open.
 `/apps` has a tile per app and,
 under them, every app's deploys together (deploys are all apps': only
 container-apps-deploy records them). Each app has its own page,
@@ -279,6 +305,39 @@ security-testing run jobs only. An app is *within budget* with a quarter or
 more of every budget left, *at risk* under a quarter, and *budget spent* at
 none. The targets are `Slo.Objectives` in `app/src/Obsview/Slo.cs`. Alerting
 stays in Azure Monitor: these pages only show the figures.
+
+## Security
+
+`/security` is a tile per repository from the vulnerability feed's latest
+run, worst first: its open findings, how many are critical or high, how many
+have a fix, and its checkov waivers. Under them is a tile per app with
+security-testing's latest weekly passive ZAP scan: its alerts per risk level
+and when it ran. Open a repository for `/security/<repo>`: each open finding
+(severity, tool, CVE or rule, package, whether a fix exists, where, and a
+link to the alert on GitHub), and its accepted waivers apart (the check, the
+reason its comment gives, flagged when there is none, and a link to the
+line).
+
+| Source | What | Table |
+| --- | --- | --- |
+| Code scanning | Trivy's image CVEs, CodeQL's alerts (quality alerts low or note), any other tool's | `Vulnerabilities_CL` |
+| Dependabot | Vulnerable dependencies | `Vulnerabilities_CL` |
+| checkov | The checks each repo skips (inline, `.checkov.yaml`, its checkov script, pre-commit) | `Vulnerabilities_CL` |
+| ZAP | security-testing's ZAP jobs' `scan_finished` log lines | `ContainerAppConsoleLogs_CL` |
+
+checkov shows only skips: the pre-commit gate blocks any other failing check
+from merging, so a skip is the only way a finding reaches main. Waivers are
+accepted, so they never raise a repository's severity. A CodeQL quality alert
+(one with no security severity) reads low or note, so only CVEs and security
+queries count as medium and above. A repository with code scanning and
+Dependabot both off reads "not scanned", never clean.
+
+The view reads only the latest complete feed run, estate-wide, so a fixed
+alert or an archived repo drops out on the next run. A run that died part-way
+through posting is passed over, and the page says it didn't finish; past 36
+hours the page says the feed is stale, and its `vuln-feed` check on Platform
+says why. The ZAP tiles read only security-testing's own ZAP jobs' log lines. The setup is step 7 of
+[First-time setup](#first-time-setup).
 
 ## Costs
 

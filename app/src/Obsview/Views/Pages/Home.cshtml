@@ -134,4 +134,52 @@
     <div class="meta foot">@if (c.Budget != 0) {<text>@Fmt.Fixed(c.BudgetUsed, 0)% of @c.Symbol@Fmt.Grouped(c.Budget, 0)</text>} else {<text>No budget set</text>}@if (c.Forecast is { } forecast) {<text> · forecast @c.Symbol@Fmt.Grouped(forecast, 0)</text>}</div>
     }
   </a>
+
+  <a class="card nav-tile" href="/security?days=@days">
+    <div class="head"><span class="title">Security</span><span class="go" aria-hidden="true">›</span></div>
+    @if (Model.Security is not { } sec)
+    {
+    <div class="value small">Findings unavailable</div>
+    <div class="meta foot">Code scanning, Dependabot, checkov and ZAP</div>
+    }
+    else if (sec.Repos.Count == 0)
+    {
+    <div><span class="badge st-overdue">no data</span></div>
+    <div class="value small">No feed data in @((int)Vulnerabilities.Window.TotalDays) days</div>
+    <div class="meta foot">Code scanning, Dependabot, checkov and ZAP</div>
+    }
+    else
+    {
+    <div>
+      @if (sec.Critical > 0)
+      {
+      <span class="badge sev-critical">@sec.Critical critical</span>
+      }
+      else if (sec.High > 0)
+      {
+      <span class="badge sev-high">@sec.High high</span>
+      }
+      else if (sec.Unscanned > 0)
+      {
+      @* Nothing critical or high among what was scanned, but not everything was. *@
+      <span class="badge sev-unscanned">@sec.Unscanned not scanned</span>
+      }
+      else
+      {
+      <span class="badge sev-clean">no critical or high</span>
+      }
+      @if (sec.Stale)
+      {
+      <span class="badge st-overdue">stale</span>
+      }
+      @if (sec.Unfinished is not null)
+      {
+      <span class="badge st-overdue">last run incomplete</span>
+      }
+    </div>
+    <div class="value">@(sec.Critical + sec.High)</div>
+    <div class="label">critical or high open</div>
+    <div class="meta foot">@sec.Repos.Count repos · @sec.Fixable fixable · @sec.Waivers waiver@(Fmt.S(sec.Waivers))@if (sec.Unscanned > 0) {<text> · @sec.Unscanned not scanned</text>}</div>
+    }
+  </a>
 </div>

@@ -97,14 +97,14 @@ public sealed class LoginController(Settings settings, Session session) : Contro
 /// card saying so and the rest of the page renders.
 /// </summary>
 [RequireSession]
-public sealed class PagesController(Queries queries, Settings settings, TimeProvider clock) : Controller
+public sealed partial class PagesController(Queries queries, Settings settings, TimeProvider clock) : Controller
 {
     /// <summary>
     /// Checks that write a row on every run, so no row in 48 hours means the
     /// check itself has stopped: said as a problem, not left as an absent
     /// section that reads like nothing running.
     /// </summary>
-    public static readonly IReadOnlyList<string> AlwaysReport = ["session", "cost-feed"];
+    public static readonly IReadOnlyList<string> AlwaysReport = ["session", "cost-feed", "vuln-feed"];
 
 
     private static string Release() => (System.Environment.GetEnvironmentVariable("IMAGE_TAG") ?? "").Trim();
@@ -125,6 +125,7 @@ public sealed class PagesController(Queries queries, Settings settings, TimeProv
         var opsRows = queries.Ok(got["ops"], "ops");
         var errorRows = queries.Ok(got["errors"], "errors");
         var costRows = queries.Ok(got["costs"], "costs");
+        var vulnRows = queries.Ok(got["vulns"], "vulnerabilities");
 
         List<Deploy>? deploys = null;
         if (deployRows is not null)
@@ -178,6 +179,7 @@ public sealed class PagesController(Queries queries, Settings settings, TimeProv
             Costs = costs,
             SloTally = Slo.Tally(SloReports(got, now, Apps.All)),
             SloWindow = Slo.WindowDays,
+            Security = vulnRows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(vulnRows), now),
         };
         return View("Home", model);
     }
@@ -422,6 +424,78 @@ public sealed class PagesController(Queries queries, Settings settings, TimeProv
         };
         return View("SloApp", model);
     }
+
+    [HttpGet("/security")]
+    public async Task<IActionResult> Security(string? days, CancellationToken cancellationToken)
+    {
+        // A tile per repo from the vulnerability feed's latest run, worst
+        // first, and a tile per app ZAP scanned. Neither follows the range,
+        // and either query may fail alone: its section says so.
+        var span = Queries.Range(days);
+        var now = clock.GetUtcNow();
+        var got = await queries.GatherAsync(queries.SecurityQueries(), cancellationToken).ConfigureAwait(false);
+        var vulnRows = queries.Ok(got["vulns"], "vulnerabilities");
+        var scanRows = queries.Ok(got["dast"], "dast-scans");
+        var model = new SecurityPage
+        {
+            Page = "security",
+            Days = span,
+            ShowRange = false,
+            Demo = settings.UseDemo,
+            Environment = settings.Environment,
+            Release = Release(),
+            AppSlugs = Slugs,
+            View = vulnRows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(vulnRows), now),
+            Scans = scanRows is null ? null : Vulnerabilities.ParseScans(scanRows, settings.Environment),
+            Now = now,
+        };
+        return View("Security", model);
+    }
+
+    [HttpGet("/security/{repo}")]
+    public async Task<IActionResult> SecurityRepo(string repo, string? days, CancellationToken cancellationToken)
+    {
+        // One repo's open findings and its accepted checkov waivers. A repo
+        // the latest run didn't read is a 404; if the query failed, or the
+        // feed has no complete run at all, there is no telling, so the page
+        // says so rather than guessing.
+        if (!RepoName().IsMatch(repo))
+        {
+            return NotFound();
+        }
+
+        var span = Queries.Range(days);
+        var now = clock.GetUtcNow();
+        var spec = queries.SecurityQueries()["vulns"];
+        var got = (await queries.GatherAsync(new Dictionary<string, (string, TimeSpan)> { ["vulns"] = spec }, cancellationToken).ConfigureAwait(false))["vulns"];
+        var rows = queries.Ok(got, "vulnerabilities");
+        var view = rows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(rows), now);
+        var found = view?.Find(repo);
+        if (view is not null && view.Repos.Count > 0 && found is null)
+        {
+            return NotFound();
+        }
+
+        var model = new SecurityRepoPage
+        {
+            Page = "security",
+            Days = span,
+            ShowRange = false,
+            Demo = settings.UseDemo,
+            Environment = settings.Environment,
+            Release = Release(),
+            AppSlugs = Slugs,
+            Name = repo,
+            Repo = found,
+            View = view,
+            Now = now,
+        };
+        return View("SecurityRepo", model);
+    }
+
+    /// <summary>A GitHub repository name; anything else is no repo of ours.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9._-]{1,100}$")]
+    private static partial System.Text.RegularExpressions.Regex RepoName();
 
     // --- shared ------------------------------------------------------------
 

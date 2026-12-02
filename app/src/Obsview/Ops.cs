@@ -55,7 +55,7 @@ public sealed record StatusGrid(IReadOnlyList<string> Names, IReadOnlyList<objec
 /// (one per Container Apps job, plus <c>check: name</c> for each daily
 /// check), <c>drift</c> (one per Terraform root), <c>expiry</c> (one per
 /// custom domain), <c>session</c> (one per category of billed-by-the-hour
-/// resource) and <c>cost-feed</c>. "Now" is each check's latest row within
+/// resource), <c>cost-feed</c> and <c>vuln-feed</c>. "Now" is each check's latest row within
 /// the last two days, as Grafana's panels read it: a check that stopped
 /// writing drops out here, and its <c>check:</c> heartbeat goes overdue instead.
 /// </summary>
@@ -100,6 +100,7 @@ public static partial class Ops
         ("expiry", "Certificates", "TLS expiry per custom domain"),
         ("session", "Session resources", "Billed-by-the-hour resources left running"),
         ("cost-feed", "Cost feed", "The daily Costs_CL import"),
+        ("vuln-feed", "Vulnerability feed", "The daily Vulnerabilities_CL import"),
     ];
 
     /// <summary>Sections drawn as gauges rather than a status grid.</summary>

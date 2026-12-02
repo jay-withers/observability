@@ -1,0 +1,82 @@
+@model SecurityPage
+@{ var days = Model.Days; var v = Model.View; }
+<h1>Security</h1>
+<p class="lede">Each repository's open findings from code scanning (Trivy, CodeQL) and Dependabot, and the checkov checks it skips, worst first, then each app's latest passive ZAP scan. Open a repository for its findings.</p>
+<nav class="jump" aria-label="Sections">
+  <a href="#repos">Repositories</a><a href="#dast">DAST scans</a>
+</nav>
+
+<h2 class="section-title" id="repos">Repositories</h2>
+@if (v is null)
+{
+<div class="card"><p class="empty">Couldn't read the vulnerability feed just now; the rest of the page is current.</p></div>
+}
+else if (v.Repos.Count == 0)
+{
+@if (v.Unfinished is { } partial)
+{
+<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
+}
+<div class="card"><p class="empty">No complete run of the vulnerability feed in the last @((int)Vulnerabilities.Window.TotalDays) days. Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says whether it ran.</p></div>
+}
+else
+{
+@if (v.Unfinished is { } partial)
+{
+<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
+}
+<p class="sub">From <code>Vulnerabilities_CL</code>, the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now)@if (Vulnerabilities.SafeLink(v.RunUrl) is { } run) {<text> (<a href="@run" rel="noopener" target="_blank">run</a>)</text>}: @v.Critical critical and @v.High high open, @v.Fixable with a fix, @v.Waivers checkov waiver@(Fmt.S(v.Waivers)).</p>
+@if (v.Stale)
+{
+<p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
+}
+<div class="nav-tiles apps-grid">
+  @foreach (var r in v.Repos)
+  {
+  <a class="card nav-tile" href="/security/@r.Repo?days=@days">
+    <div class="head"><span class="title">@r.Title</span><span class="go" aria-hidden="true">›</span></div>
+    <div>@SecurityHtml.Badge(r.Worst, r.Label)</div>
+    @if (r.Open.Count == 0)
+    {
+    <div class="value small">@(r.Unscanned ? "Code scanning and Dependabot are off" : "No open findings")</div>
+    }
+    else
+    {
+    <div class="value">@r.Open.Count</div>
+    <div class="label">open · @r.Count("critical") critical · @r.Count("high") high</div>
+    }
+    <div class="meta foot">@r.Fixable fixable · @r.Waivers.Count waiver@(Fmt.S(r.Waivers.Count))@if (r.Unreasoned > 0) {<text> (@r.Unreasoned with no reason)</text>}@if (r.ByTool.Count > 0) {<text> · @string.Join(", ", r.ByTool.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value}"))</text>}</div>
+  </a>
+  }
+</div>
+}
+
+<h2 class="section-title" id="dast">DAST scans</h2>
+@if (Model.Scans is null)
+{
+<div class="card"><p class="empty">Couldn't read the ZAP scans just now; the rest of the page is current.</p></div>
+}
+else if (Model.Scans.Count == 0)
+{
+<div class="card"><p class="empty">No passive ZAP scan logged in the last @((int)Vulnerabilities.ZapWindow.TotalDays) days.</p></div>
+}
+else
+{
+<p class="sub">security-testing's weekly passive scan of each app with ingress: ZAP's alerts per risk level, from its <code>scan_finished</code> log lines. Active scans are on demand and arrive by email.</p>
+<div class="nav-tiles apps-grid">
+  @foreach (var s in Model.Scans)
+  {
+  <div class="card nav-tile">
+    <div class="head"><span class="title">@s.Title</span></div>
+    <div>@if (s.Failed) {@SecurityHtml.Badge("critical", $"scan {s.Status}")} else {@SecurityHtml.Badge(s.Worst, s.Worst == Vulnerabilities.Clean ? "no alerts" : $"worst {s.Worst.ToLowerInvariant()}")}@if (s.OverThreshold) {<text> </text>@SecurityHtml.Badge("high", "over threshold")}</div>
+    <ul class="slis">
+      @foreach (var risk in Vulnerabilities.RiskLevels)
+      {
+      <li><span class="name">@risk</span><span class="fig">@s.Count(risk)</span></li>
+      }
+    </ul>
+    <div class="meta foot">@s.Target · scanned @Deployments.FormatAgo(s.When, Model.Now)</div>
+  </div>
+  }
+</div>
+}

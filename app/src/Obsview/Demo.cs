@@ -111,7 +111,17 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         var table = first.Split(' ', 2)[0];
         var rng = new Random(seed);
         IReadOnlyList<Row> rows;
-        if (table == "OpsEvents_CL")
+        // Before the console-logs branch: the scans are console-log lines too.
+        if (kql.Contains("scan_finished", StringComparison.Ordinal))
+        {
+            rows = ScanRows(at);
+        }
+        // Read through a fuzzy union too, so the table is named after `union`.
+        else if (first.Contains("Vulnerabilities_CL", StringComparison.Ordinal))
+        {
+            rows = VulnerabilityRows(at);
+        }
+        else if (table == "OpsEvents_CL")
         {
             rows = OpsRows(at, timespan, rng);
         }
@@ -241,7 +251,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
                 Add("heartbeat", job, late ? "overdue" : "ok", late ? "Last success 2 days ago. Overdue after 36h." : "Last success today.");
             }
 
-            foreach (var check in new[] { "cost-feed", "expiry", "session" })
+            foreach (var check in new[] { "cost-feed", "vuln-feed", "expiry", "session" })
             {
                 Add("heartbeat", $"check: {check}", "ok", "Last row today.");
             }
@@ -274,9 +284,115 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             }
 
             Add("cost-feed", "Costs_CL", "ok", "Posted 184 Costs_CL row(s).");
+            // Today's run died part-way through posting, as the Security
+            // page's "didn't finish" banner says; every earlier one was fine.
+            Add("vuln-feed", "Vulnerabilities_CL", back == 0 ? "failed" : "ok", back == 0
+                ? "Reading or posting the findings failed: see the run."
+                : "Posted 16 Vulnerabilities_CL row(s).");
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// Three feed runs: yesterday's, with a Dependabot alert since fixed and a
+    /// repo since archived; today's, which is the one shown; and one an hour
+    /// ago that died part-way through posting (no closing row), which the
+    /// page says didn't finish. A critical fixable Trivy CVE in an image,
+    /// Dependabot highs, a CodeQL note, checkov waivers (one with no reason),
+    /// clean repos and one with code scanning and Dependabot both off.
+    /// </summary>
+    private static List<Row> VulnerabilityRows(DateTimeOffset now)
+    {
+        var rows = new List<Row>();
+        void Run(DateTimeOffset when, string run, bool complete, params (string Repo, string Tool, string Severity, string State, string Rule, string Cve, string Package, bool Fixable, string Location, string Summary, string Url)[] findings)
+        {
+            var all = complete ? [.. findings, ("", Vulnerabilities.RunComplete, "", "", "", "", "", false, "", "", "")] : findings;
+            foreach (var f in all)
+            {
+                rows.Add(Make(
+                    ("TimeGenerated", when),
+                    ("Repo", f.Repo),
+                    ("Tool", f.Tool),
+                    ("Severity", f.Severity),
+                    ("State", f.State),
+                    ("RuleId", f.Rule),
+                    ("CveId", f.Cve),
+                    ("Package", f.Package),
+                    ("Fixable", f.Fixable),
+                    ("Location", f.Location),
+                    ("Summary", f.Summary),
+                    ("AlertUrl", f.Url),
+                    ("CreatedAt", f.Tool is "trivy" or "codeql" or "dependabot" ? when.AddDays(-9) : null),
+                    ("RunUrl", run)));
+            }
+        }
+
+        const string gh = "https://github.com/jay-withers";
+        var today = now.AddHours(-3);
+        Run(
+            today.AddDays(-1),
+            $"{gh}/observability/actions/runs/1001/attempts/1",
+            true,
+            ("health", "dependabot", "high", "open", "GHSA-0001-0002-0003", "CVE-2026-1001", "jinja2", true, "uv.lock", "Sandbox escape in templates", $"{gh}/health/security/dependabot/3"),
+            ("gym-log", "none", "", "open", "", "", "", false, "", "", ""));
+        Run(
+            today,
+            $"{gh}/observability/actions/runs/1002/attempts/1",
+            true,
+            ("dev-containers", "trivy", "critical", "open", "CVE-2026-31337", "CVE-2026-31337", "libssl3", true, "ghcr.io/jay-withers/dev-containers/python-app: libssl3", "openssl: heap overflow in X.509 parsing", $"{gh}/dev-containers/security/code-scanning/41"),
+            ("dev-containers", "trivy", "medium", "open", "CVE-2026-2200", "CVE-2026-2200", "zlib1g", false, "ghcr.io/jay-withers/dev-containers/python-app: zlib1g", "zlib: out-of-bounds read", $"{gh}/dev-containers/security/code-scanning/42"),
+            ("finances", "dependabot", "high", "open", "GHSA-aaaa-bbbb-cccc", "CVE-2026-4100", "sqlalchemy", true, "uv.lock", "SQL injection through a crafted order_by", $"{gh}/finances/security/dependabot/11"),
+            ("finances", "dependabot", "high", "open", "GHSA-dddd-eeee-ffff", "", "python-multipart", false, "uv.lock", "Denial of service on multipart parsing", $"{gh}/finances/security/dependabot/12"),
+            ("health", "codeql", "note", "open", "py/unused-import", "", "", false, "app/health/main.py:12", "Unused import", $"{gh}/health/security/code-scanning/7"),
+            ("market-agent", "checkov", "waived", "accepted", "CKV_AZURE_42", "", "", false, "terraform/main.key-vault.tf:9", "purge protection deliberately off, see below.", $"{gh}/market-agent/blob/abc1234/terraform/main.key-vault.tf#L9"),
+            ("market-agent", "checkov", "waived", "accepted", "CKV_AZURE_206", "", "", false, "terraform/main.storage.tf:13", "no reason given", $"{gh}/market-agent/blob/abc1234/terraform/main.storage.tf#L13"),
+            ("github-repos", "checkov", "waived", "accepted", "CKV_GIT_1", "", "", false, "scripts/checkov.sh:25", "every repo this module manages is deliberately public", $"{gh}/github-repos/blob/def5678/scripts/checkov.sh#L25"),
+            ("career", "none", "", "open", "", "", "", false, "", "", ""),
+            ("observability", "none", "", "open", "", "", "", false, "", "", ""),
+            ("toolchain", "unscanned", "", "open", "", "", "", false, "", "", ""));
+        Run(
+            now.AddHours(-1),
+            $"{gh}/observability/actions/runs/1003/attempts/1",
+            false,
+            ("career", "dependabot", "critical", "open", "GHSA-zzzz-yyyy-xxxx", "CVE-2026-9999", "half-posted", true, "uv.lock", "From the run that didn't finish", $"{gh}/career/security/dependabot/1"));
+        return rows;
+    }
+
+    /// <summary>
+    /// The weekly passive scan of each app with ingress, from security-testing's
+    /// own job: a Medium on Health, Low on Market agent, Career's scan failed.
+    /// A line printed by another app that looks like one is never shown.
+    /// </summary>
+    private static List<Row> ScanRows(DateTimeOffset now)
+    {
+        Row Line(DateTimeOffset when, string target, string profile, int high, int medium, int low, int info, string status = "completed", string job = "caj-sectest-dev-zap") => Make(
+            ("TimeGenerated", when),
+            ("Job", job),
+            ("Log_s", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["source"] = "sectest",
+                ["event"] = "scan_finished",
+                ["target"] = target,
+                ["url"] = $"https://{target}.example.azurecontainerapps.io",
+                ["profile"] = profile,
+                ["mode"] = profile == "active" ? "full" : "baseline",
+                ["status"] = status,
+                ["risks"] = new Dictionary<string, int> { ["Informational"] = info, ["Low"] = low, ["Medium"] = medium, ["High"] = high },
+                ["over_threshold"] = high > 0,
+            })));
+        var scanned = now.AddDays(-2);
+        return
+        [
+            Line(scanned, "ca-gymlog-dev", "passive", 0, 2, 3, 5),
+            Line(scanned.AddMinutes(9), "ca-finances-dev", "passive", 0, 0, 0, 4),
+            Line(scanned.AddMinutes(17), "ca-marketagent-dev-api", "passive", 0, 0, 1, 2),
+            Line(scanned.AddMinutes(25), "ca-observability-dev", "passive", 0, 0, 0, 3),
+            Line(scanned.AddDays(-7), "ca-gymlog-dev", "passive", 0, 3, 3, 5),
+            Line(scanned.AddMinutes(33), "ca-career-dev", "passive", 0, 0, 0, 0, status: "error"),
+            Line(now.AddDays(-1), "ca-finances-dev", "active", 1, 0, 0, 0, job: "caj-sectest-dev-zapfull"),
+            Line(now.AddDays(-1), "ca-gymlog-dev", "passive", 0, 0, 0, 0, job: "caj-gymlog-dev-garmin"),
+        ];
     }
 
     private static List<Row> FailedRunRows(DateTimeOffset now) =>

@@ -1,0 +1,94 @@
+name: schedule-vulnerabilities
+
+# Daily security feed: scripts/check-vulnerabilities.sh reads every
+# repository's open code scanning (Trivy, CodeQL) and Dependabot alerts, and
+# its accepted checkov skips, and this posts them to the platform's
+# Vulnerabilities_CL table for obsview's Security view. Every run posts the
+# whole estate under one RunUrl (each re-run attempt its own), ending with a
+# run-complete row; readers take the latest run that has one, so a fixed
+# alert or an archived repo drops out on the next run, and a run that died
+# part-way through posting is passed over.
+#
+# The feed reports on itself as one OpsEvents_CL `vuln-feed` row, `ok` or
+# `failed`, so a broken feed raises the platform's ops_event_bad alert rather
+# than leaving the dashboard quietly stale.
+#
+# GitHub is read with a token minted from the jay-withers-security-feed
+# GitHub App (read-only metadata, contents, code scanning and Dependabot
+# alerts, installed on every repo): no GitHub token ever reaches the app. It
+# posts in `dev` as this repo's identity, which `send_events` lets post.
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: dev
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      EVENTS_INGESTION_ENDPOINT: ${{ vars.EVENTS_INGESTION_ENDPOINT }}
+      EVENTS_DCR_IMMUTABLE_ID: ${{ vars.EVENTS_DCR_IMMUTABLE_ID }}
+      # The attempt too: a re-run's rows must not join the first attempt's.
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Azure login
+        id: login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Read-only, every repo of the owner's installation; revoked when the
+      # job ends.
+      - name: GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SECURITY_FEED_APP_ID }}
+          private-key: ${{ secrets.SECURITY_FEED_APP_KEY }}
+          owner: jay-withers
+          permission-metadata: read
+          permission-contents: read
+          permission-security-events: read
+          permission-vulnerability-alerts: read
+
+      - name: Read the findings
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: scripts/check-vulnerabilities.sh jay-withers "$RUN_URL" > "$RUNNER_TEMP/vulnerabilities.json"
+
+      # post-ops-events.sh posts in chunks under the API's 1 MB limit, in
+      # order, and fails on the first one refused: the run-complete row is
+      # last, so it lands only if everything did, and the job fails before
+      # the feed row below can read `ok`.
+      - name: Record the findings
+        run: |
+          scripts/post-ops-events.sh "$RUNNER_TEMP/vulnerabilities.json" Vulnerabilities_CL
+          # The run-complete row (Repo empty) is no repo: left out, as the script does.
+          jq -r 'map(select(.Repo != "")) | "\(map(.Repo) | unique | length) repo(s): \(map(select(.State == "open" and .Severity == "critical")) | length) critical, \(map(select(.State == "open" and .Severity == "high")) | length) high open; \(map(select(.State == "accepted")) | length) waiver(s)."' \
+            "$RUNNER_TEMP/vulnerabilities.json" >> "$GITHUB_STEP_SUMMARY"
+
+      # Without a login there is no way to post, so that failure shows only as
+      # a red run, and the vuln-feed heartbeat (check-heartbeats.sh) goes
+      # overdue after 36 hours. The vuln-feed row covers everything after it.
+      - name: Record the feed's outcome
+        if: always() && steps.login.outcome == 'success'
+        env:
+          STATUS: ${{ job.status == 'success' && 'ok' || 'failed' }}
+        run: |
+          jq -cn --arg time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg status "$STATUS" --arg run "$RUN_URL" \
+            --arg detail "$([[ "$STATUS" == ok ]] && echo "Posted $(jq length "$RUNNER_TEMP/vulnerabilities.json") Vulnerabilities_CL row(s)." || echo "Reading or posting the findings failed: see the run.")" \
+            '[{TimeGenerated: $time, Repo: "observability", Environment: "dev", Kind: "vuln-feed",
+               Name: "Vulnerabilities_CL", Status: $status, Detail: $detail, RunUrl: $run}]' > "$RUNNER_TEMP/feed.json"
+          scripts/post-ops-events.sh "$RUNNER_TEMP/feed.json"

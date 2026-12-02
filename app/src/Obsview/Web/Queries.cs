@@ -79,7 +79,20 @@ public sealed partial class Queries(ILogsSource source, Settings settings, ILogg
         ["jobs"] = (Slo.JobsKql, Slo.Window),
     };
 
-    /// <summary>The home page reads the apps index's queries and the SLOs', so the warm-up covers all three pages.</summary>
+    /// <summary>
+    /// The Security pages' queries: the vulnerability feed's rows and the
+    /// DAST scans', each over its own fixed window whatever the range.
+    /// </summary>
+    public Dictionary<string, (string Kql, TimeSpan Window)> SecurityQueries() => new(StringComparer.Ordinal)
+    {
+        ["vulns"] = (Vulnerabilities.Kql, Vulnerabilities.Window),
+        ["dast"] = (Vulnerabilities.ZapKql(settings.Environment), Vulnerabilities.ZapWindow),
+    };
+
+    /// <summary>
+    /// The home page reads the apps index's queries, the SLOs' and the
+    /// vulnerability feed's, so the warm-up covers those pages too.
+    /// </summary>
     public Dictionary<string, (string Kql, TimeSpan Window)> HomeQueries(int span, DateTimeOffset now)
     {
         var specs = IndexQueries(span, now);
@@ -88,6 +101,7 @@ public sealed partial class Queries(ILogsSource source, Settings settings, ILogg
             specs[key] = spec;
         }
 
+        specs["vulns"] = SecurityQueries()["vulns"];
         return specs;
     }
 
@@ -139,10 +153,22 @@ public sealed partial class Queries(ILogsSource source, Settings settings, ILogg
         return result.Rows;
     }
 
-    /// <summary>Fill the cache for the home page, /apps and /slo at the default range, so the first open after a start is fast.</summary>
+    /// <summary>What the warm-up fills: the home page's queries and /security's.</summary>
+    public Dictionary<string, (string Kql, TimeSpan Window)> WarmQueries(int span, DateTimeOffset now)
+    {
+        var specs = HomeQueries(span, now);
+        foreach (var (key, spec) in SecurityQueries())
+        {
+            specs[key] = spec;
+        }
+
+        return specs;
+    }
+
+    /// <summary>Fill the cache for the home page, /apps, /slo and /security at the default range, so the first open after a start is fast.</summary>
     public async Task WarmAsync(CancellationToken cancellationToken = default)
     {
-        var got = await GatherAsync(HomeQueries(DefaultRange, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
+        var got = await GatherAsync(WarmQueries(DefaultRange, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
         foreach (var (key, result) in got)
         {
             if (result.Failed)

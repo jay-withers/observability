@@ -160,7 +160,7 @@ public partial class RoutesTests
         using var response = await Get(client, "/?days=30");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Equal(["/apps?days=30", "/slo?days=30", "/platform?days=30", "/overall?days=30"], NavTileHref().Matches(html).Select(m => m.Groups[1].Value));
+        Assert.Equal(["/apps?days=30", "/slo?days=30", "/platform?days=30", "/overall?days=30", "/security?days=30"], NavTileHref().Matches(html).Select(m => m.Groups[1].Value));
         Assert.Contains("spent in", html, StringComparison.Ordinal);
         Assert.DoesNotContain("unavailable", html, StringComparison.Ordinal);
     }
@@ -194,6 +194,7 @@ public partial class RoutesTests
             ("drift", "azure-landingzone/hub", "drifted"), // the platform's
             ("session", "vm", "ok"),
             ("cost-feed", "Costs_CL", "ok"),
+            ("vuln-feed", "Vulnerabilities_CL", "ok"),
         }.Select(e => R.Of(("TimeGenerated", now), ("Kind", e.Kind), ("Name", e.Name), ("Status", e.Status), ("Detail", ""))).ToList();
         // The last is a repo no longer listed: on no app's tile, so not in the sum.
         var deploys = new[] { "health", "finances", "retired-app" }.Select(r => R.Of(("TimeGenerated", now), ("Repo", r), ("Outcome", "success"))).ToList();
@@ -232,8 +233,8 @@ public partial class RoutesTests
     {
         using var app = new TestApp { Source = new FakeSource() };
         using var client = await app.SignedIn();
-        // Session resources and the cost feed, as on /platform.
-        Assert.Contains("<div class=\"value\">2</div>", Tiles(await Text(client, "/"))[2], StringComparison.Ordinal);
+        // Session resources and the cost and vulnerability feeds, as on /platform.
+        Assert.Contains("<div class=\"value\">3</div>", Tiles(await Text(client, "/"))[2], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -254,14 +255,14 @@ public partial class RoutesTests
         using var response = await Get(client, "/");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
-        foreach (var what in new[] { "Deploys", "Checks", "Costs", "SLOs" })
+        foreach (var what in new[] { "Deploys", "Checks", "Costs", "SLOs", "Findings" })
         {
             Assert.Contains($"{what} unavailable", html, StringComparison.Ordinal);
         }
 
         // Regression: the SLO tile said "partly unavailable" over "SLOs unavailable".
         Assert.DoesNotContain("partly unavailable", html, StringComparison.Ordinal);
-        Assert.Equal(4, Tiles(html).Count);
+        Assert.Equal(5, Tiles(html).Count);
     }
 
     [Fact]
@@ -301,13 +302,13 @@ public partial class RoutesTests
     private static partial Regex NavHref();
 
     [Fact]
-    public async Task The_nav_is_apps_slos_platform_and_overall()
+    public async Task The_nav_is_apps_slos_platform_overall_and_security()
     {
         using var app = new TestApp { Source = new FakeSource() };
         using var client = await app.SignedIn();
         var nav = Nav().Match(await Text(client, "/apps"));
         Assert.True(nav.Success);
-        Assert.Equal(["/apps", "/slo", "/platform", "/overall"], NavHref().Matches(nav.Value).Select(m => m.Groups[1].Value));
+        Assert.Equal(["/apps", "/slo", "/platform", "/overall", "/security"], NavHref().Matches(nav.Value).Select(m => m.Groups[1].Value));
     }
 
     [Fact]
