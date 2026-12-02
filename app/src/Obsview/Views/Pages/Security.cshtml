@@ -25,7 +25,7 @@ else
 {
 <p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
 }
-<p class="sub">From <code>Vulnerabilities_CL</code>, the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now)@if (Vulnerabilities.SafeLink(v.RunUrl) is { } run) {<text> (<a href="@run" rel="noopener" target="_blank">run</a>)</text>}: @v.Critical critical and @v.High high to act on; @v.WaitingCritical critical and @v.WaitingHigh high more waiting upstream for a fix; @v.Waivers checkov waiver@(Fmt.S(v.Waivers)).</p>
+<p class="sub">From <code>Vulnerabilities_CL</code>, the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now)@if (Vulnerabilities.SafeLink(v.RunUrl) is { } run) {<text> (<a href="@run" rel="noopener" target="_blank">run</a>)</text>}: @v.Critical critical and @v.High high to act on; @if (v.Waiting > 0) {var split = Vulnerabilities.CriticalHigh(v.WaitingCritical, v.WaitingHigh);<text>@v.Waiting more waiting upstream@(split.Count > 0 ? $" ({string.Join(", ", split)})" : ""); </text>}@v.Waivers checkov waiver@(Fmt.S(v.Waivers)).</p>
 @if (v.Stale)
 {
 <p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
@@ -47,7 +47,7 @@ else
     }
     @if (r.Waiting.Count > 0)
     {
-    <div class="meta">@r.Waiting.Count waiting upstream · @r.WaitingCount("critical") critical · @r.WaitingCount("high") high</div>
+    <div class="meta">@string.Join(" · ", [$"{r.Waiting.Count} waiting upstream", .. Vulnerabilities.CriticalHigh(r.WaitingCount("critical"), r.WaitingCount("high"))])</div>
     }
     <div class="meta foot">@r.Waivers.Count waiver@(Fmt.S(r.Waivers.Count))@if (r.Unreasoned > 0) {<text> (@r.Unreasoned with no reason)</text>}@if (r.ByTool.Count > 0) {<text> · @string.Join(", ", r.ByTool.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value}"))</text>}</div>
   </a>

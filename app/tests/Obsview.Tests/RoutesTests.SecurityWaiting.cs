@@ -24,7 +24,7 @@ public partial class RoutesTests
         using var app = new TestApp { Source = SecuritySource(WaitingRows()), Clock = Clocks.At(SecNow) };
         using var client = await app.SignedIn();
         var html = await Text(client, "/security");
-        Assert.Contains("1 critical and 1 high to act on; 2 critical and 2 high more waiting upstream for a fix", html, StringComparison.Ordinal);
+        Assert.Contains("1 critical and 1 high to act on; 5 more waiting upstream (2 critical, 2 high);", html, StringComparison.Ordinal);
         Assert.Equal(["/security/bravo", "/security/waiting", "/security/clean"], RepoTileHrefs(html).Select(h => h.Split('?')[0]));
     }
 
@@ -132,5 +132,29 @@ public partial class RoutesTests
         var waiting = page[page.IndexOf("id=\"waiting\"", StringComparison.Ordinal)..page.IndexOf("id=\"waivers\"", StringComparison.Ordinal)];
         Assert.DoesNotContain("No Trivy CVEs waiting", waiting, StringComparison.Ordinal);
         Assert.Contains("Not scanned", waiting, StringComparison.Ordinal);
+    }
+
+    /// <summary>Nothing waiting: no waiting clause, and no "0 critical and 0 high" anywhere.</summary>
+    [Fact]
+    public async Task Security_nothing_waiting_leaves_the_waiting_clause_out()
+    {
+        using var app = new TestApp { Source = SecuritySource([Vuln("bravo", "dependabot", "high", cve: "CVE-1")]), Clock = Clocks.At(SecNow) };
+        using var client = await app.SignedIn();
+        var html = await Text(client, "/security");
+        Assert.Contains("0 critical and 1 high to act on; 0 checkov waivers.", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("waiting upstream", html[..html.IndexOf("id=\"dast\"", StringComparison.Ordinal)], StringComparison.Ordinal);
+    }
+
+    /// <summary>Only the non-zero parts of the waiting split are written.</summary>
+    [Fact]
+    public async Task Security_the_waiting_split_names_only_what_is_there()
+    {
+        List<Row> rows = [Vuln("bravo", "trivy", "high", cve: "CVE-1"), Vuln("bravo", "trivy", "medium", cve: "CVE-2"), Vuln("charlie", "trivy", "low", cve: "CVE-3")];
+        using var app = new TestApp { Source = SecuritySource(rows), Clock = Clocks.At(SecNow) };
+        using var client = await app.SignedIn();
+        var html = await Text(client, "/security");
+        Assert.Contains("; 3 more waiting upstream (1 high);", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"meta\">2 waiting upstream · 1 high</div>", RepoTile(html, "bravo"), StringComparison.Ordinal);
+        Assert.Contains("<div class=\"meta\">1 waiting upstream</div>", RepoTile(html, "charlie"), StringComparison.Ordinal);
     }
 }

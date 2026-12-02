@@ -119,7 +119,7 @@ public partial class RoutesTests
         Assert.Equal(("sev-medium", "worst medium"), TileBadge(tile));
         Assert.Contains("<div class=\"value\">2</div>", tile, StringComparison.Ordinal);
         Assert.Contains("to act on · 0 critical · 0 high", tile, StringComparison.Ordinal);
-        Assert.Contains("1 waiting upstream · 1 critical · 0 high", tile, StringComparison.Ordinal);
+        Assert.Contains("1 waiting upstream · 1 critical</div>", tile, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public partial class RoutesTests
             Vuln("three", "trivy", "medium", cve: "CVE-F"),
         ]);
         Assert.Contains("1 critical and 2 high to act on", html, StringComparison.Ordinal);
-        Assert.Contains("2 critical and 1 high more waiting upstream", html, StringComparison.Ordinal);
+        Assert.Contains("4 more waiting upstream (2 critical, 1 high)", html, StringComparison.Ordinal);
     }
 
     [Fact]

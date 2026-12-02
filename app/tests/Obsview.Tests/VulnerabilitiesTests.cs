@@ -296,6 +296,14 @@ public class VulnerabilitiesTests
         Assert.Equal(["high-b", "high-a", "low-only", "toolchain", "many-waiting", "few-waiting", "clean"], view.Repos.Select(r => r.Repo));
     }
 
+    [Theory]
+    [InlineData(0, 0, "")]
+    [InlineData(2, 0, "2 critical")]
+    [InlineData(0, 3, "3 high")]
+    [InlineData(1, 4, "1 critical|4 high")]
+    public void The_critical_and_high_split_names_only_non_zero_parts(int critical, int high, string parts) =>
+        Assert.Equal(parts.Length == 0 ? [] : parts.Split('|'), Vulnerabilities.CriticalHigh(critical, high));
+
     [Fact]
     public void A_none_row_is_a_clean_repo_not_a_finding()
     {

@@ -201,7 +201,7 @@ public partial class RoutesTests
         var tile = RepoTile(await Text(client, "/security"), "bravo");
         Assert.Contains("<div class=\"value\">4</div>", tile, StringComparison.Ordinal);
         Assert.Contains("to act on · 1 critical · 1 high", tile, StringComparison.Ordinal);
-        Assert.Contains("1 waiting upstream · 1 critical · 0 high", tile, StringComparison.Ordinal);
+        Assert.Contains("1 waiting upstream · 1 critical</div>", tile, StringComparison.Ordinal);
         Assert.Contains("worst critical", tile, StringComparison.Ordinal);
     }
 

@@ -271,6 +271,13 @@ public static class Vulnerabilities
         return i < 0 ? 0 : Severities.Count - 1 - i;
     }
 
+    /// <summary>
+    /// The non-zero parts of a critical and high split ("1 critical", "4
+    /// high"), so a count waiting upstream never reads "0 critical and 0 high".
+    /// </summary>
+    public static IReadOnlyList<string> CriticalHigh(int critical, int high) =>
+        [.. new[] { (critical, "critical"), (high, "high") }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1} {p.Item2}")];
+
     /// <summary>A run's time as the pages write it: "2026-12-02 04:41 UTC".</summary>
     public static string Stamp(DateTimeOffset when) =>
         when.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
