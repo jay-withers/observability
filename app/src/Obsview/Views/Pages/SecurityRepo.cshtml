@@ -61,7 +61,7 @@ else
   }
   else
   {
-  <p class="sub">Trivy CVEs the distro has published no fixed version for yet. Nothing to do but rebuild once one lands, so they never raise its severity.</p>
+  <p class="sub">Trivy CVEs with no fixed version published upstream yet, in an OS or language package. Nothing to do but update once one lands, so they never raise its severity.</p>
   @await Html.PartialAsync("_Findings", r.Waiting)
   }
 </div>

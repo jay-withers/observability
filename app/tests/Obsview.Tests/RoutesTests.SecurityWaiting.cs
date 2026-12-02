@@ -86,6 +86,8 @@ public partial class RoutesTests
         }
 
         Assert.DoesNotContain("CVE-2026-", wait, StringComparison.Ordinal);
+        Assert.Contains("no fixed version published upstream", wait, StringComparison.Ordinal);
+        Assert.DoesNotContain("distro", page, StringComparison.Ordinal);
     }
 
     [Fact]
