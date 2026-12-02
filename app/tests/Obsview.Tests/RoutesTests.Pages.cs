@@ -237,18 +237,19 @@ public partial class RoutesTests
         using var app = new TestApp { Source = new FakeSource() };
         using var client = await app.SignedIn();
         var html = await Text(client, "/platform");
-        Assert.Contains("2 problems now", html, StringComparison.Ordinal);
+        Assert.Contains("3 problems now", html, StringComparison.Ordinal);
         Assert.Contains("Session resources <small>no row</small>", html, StringComparison.Ordinal);
         Assert.Contains("Cost feed <small>no row</small>", html, StringComparison.Ordinal);
+        Assert.Contains("Vulnerability feed <small>no row</small>", html, StringComparison.Ordinal);
         // An app page has no such checks, so it says nothing about them.
         Assert.DoesNotContain("no row", await Text(client, "/apps/health"), StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Platform_with_both_checks_reporting_is_all_clear()
+    public async Task Platform_with_every_always_reporting_check_reporting_is_all_clear()
     {
         var now = DateTimeOffset.UtcNow;
-        List<Row> rows = [.. new[] { ("session", "vm"), ("cost-feed", "Costs_CL") }
+        List<Row> rows = [.. new[] { ("session", "vm"), ("cost-feed", "Costs_CL"), ("vuln-feed", "Vulnerabilities_CL") }
             .Select(e => R.Of(("TimeGenerated", now), ("Kind", e.Item1), ("Name", e.Item2), ("Status", "ok"), ("Detail", "")))];
         using var app = new TestApp { Source = Only("OpsEvents_CL", rows) };
         using var client = await app.SignedIn();
@@ -258,14 +259,15 @@ public partial class RoutesTests
     }
 
     [Fact]
-    public async Task Warm_up_fills_the_default_pages_queries()
+    public async Task Warm_up_fills_the_default_pages_queries_and_securitys()
     {
         var spy = new FakeSource();
         var settings = new Settings { Passcode = TestApp.Passcode };
         var queries = new Queries(spy, settings, Microsoft.Extensions.Logging.Abstractions.NullLogger<Queries>.Instance);
         await queries.WarmAsync();
         Assert.Contains(queries.ReadyQuery(), spy.Calls);
-        Assert.Equal(queries.HomeQueries(Queries.DefaultRange, DateTimeOffset.UtcNow).Count, spy.Calls.Count);
+        Assert.Contains((Vulnerabilities.ZapKql, Vulnerabilities.ZapWindow), spy.Calls);
+        Assert.Equal(queries.WarmQueries(Queries.DefaultRange, DateTimeOffset.UtcNow).Count, spy.Calls.Count);
     }
 
     [Fact]
@@ -274,7 +276,7 @@ public partial class RoutesTests
         var spy = new FakeSource();
         using var app = new TestApp { Source = spy, Warm = true, Settings = new Settings { Passcode = TestApp.Passcode, WorkspaceId = "w" } };
         using var client = app.Browser();
-        var expected = new Queries(spy, new Settings(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Queries>.Instance).HomeQueries(Queries.DefaultRange, DateTimeOffset.UtcNow).Count;
+        var expected = new Queries(spy, new Settings(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Queries>.Instance).WarmQueries(Queries.DefaultRange, DateTimeOffset.UtcNow).Count;
         for (var i = 0; i < 100 && spy.Calls.Count < expected; i++)
         {
             await Task.Delay(20);

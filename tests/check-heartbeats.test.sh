@@ -144,3 +144,17 @@ test_heartbeats_no_rows() {
   run "$ROOT/scripts/check-heartbeats.sh" ws-123 sub-1
   assert_eq "$out" "[]" stdout
 }
+
+# Each daily check that writes OpsEvents_CL gets a `check:` heartbeat, so a
+# run that dies before posting goes overdue after 36 hours. The Kinds are
+# listed, not derived: a new daily check goes in that list.
+test_heartbeats_covers_every_daily_check() {
+  stub_az '[]'
+
+  run "$ROOT/scripts/check-heartbeats.sh" ws-123 sub-1
+  local checks
+  checks="$(jq -r .query "$tmp/body" | sed -n '/^let checks/,/^union/p')"
+  assert_contains "$checks" \
+    'where Kind in ("drift", "cost-feed", "vuln-feed", "expiry", "session")' "daily checks"
+  assert_contains "$checks" 'now() - lastrow > 36h, "overdue"' "overdue after 36h"
+}

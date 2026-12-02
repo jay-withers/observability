@@ -9,7 +9,7 @@ IMAGE_TAG_EXPLICIT := $(filter-out file,$(origin IMAGE_TAG))
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode expiry sessions costs
+.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode expiry sessions costs vulns
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -215,3 +215,8 @@ sessions: ## Print the session-resource rows schedule-session-resources.yml woul
 
 costs: ## Print the Costs_CL rows schedule-costs.yml would record
 	scripts/check-costs.sh "$$(az account show --query id -o tsv)"
+
+# As yourself: your `gh` token reads the alerts of every repo you can admin,
+# which for the owner is all of them.
+vulns: ## Print the Vulnerabilities_CL rows schedule-vulnerabilities.yml would record
+	GH_TOKEN="$$(gh auth token)" scripts/check-vulnerabilities.sh jay-withers

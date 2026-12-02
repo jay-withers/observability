@@ -7,10 +7,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Dashboards for the jay-withers Container Apps estate: a scale-to-zero
 container app on the shared environment, reading the shared Log Analytics
 workspace. It shows deployments (`Deployments_CL`), jobs and ops
-(`OpsEvents_CL`), costs (`Costs_CL`) and app errors (console logs), as a
-page per app and a Platform page for the shared infrastructure. It also runs
+(`OpsEvents_CL`), costs (`Costs_CL`), app errors (console logs) and security
+findings (`Vulnerabilities_CL`, plus ZAP's scan logs), as a page per app, a
+Platform page for the shared infrastructure and a Security page. It also runs
 the checks that feed them: `schedule-expiry`, `schedule-heartbeats`,
-`schedule-session-resources` and `schedule-costs`. `README.md` covers the
+`schedule-session-resources`, `schedule-costs` and
+`schedule-vulnerabilities`. `README.md` covers the
 why and the first-time setup; this file covers the traps.
 
 **The container app runs obsview** (`app/`, README "obsview"), an ASP.NET
@@ -65,6 +67,15 @@ and workspace resolved by name, never by remote state.
   `browser-check: true` in cd-publish it then loads `/` (the login page,
   unauthenticated) in Chromium, and any console error rolls the release back.
   Grafana had a smoke test of its own until the cutover.
+- **GitHub's security data reaches obsview only as workspace rows**: a
+  scheduled workflow (`schedule-vulnerabilities`) reads it with a read-only
+  GitHub App token and posts `Vulnerabilities_CL`. The app never holds a
+  GitHub token, so it keeps one identity (`Log Analytics Reader`) and no
+  secret beyond its passcode.
+- **checkov shows skips only**, as accepted waivers: the pre-commit gate
+  blocks any other failing check from merging, so there is nothing else on
+  main to show. Running checkov in the feed would add minutes per repo for
+  findings that can't exist.
 
 ## Traps
 
@@ -112,10 +123,19 @@ and workspace resolved by name, never by remote state.
   `app/src/Obsview/Costs.cs`.
 - **The check scripts are tested in pre-commit, not a workflow.**
   `tests/run.sh` (`make test`) runs each `tests/*.test.sh` against stub `az`,
-  `curl`, `openssl` and `sleep` written onto PATH, and the `script-tests` hook
+  `curl`, `openssl`, `sleep`, `gh` and `git` written onto PATH, and the `script-tests` hook
   runs it, so `pre-commit / Pre-commit` fails a PR that breaks a check. A
   change to a check's jq or its retry, status or session rules needs a test
   there. The KQL itself is not exercised; check it against the workspace.
+- **The vulnerability feed posts the whole estate under one `RunUrl`**, and
+  readers take the latest run's rows estate-wide, not per repo, so an
+  archived repo or a fixed alert drops out on the next run. A repo with
+  nothing gets a `none` row, so clean reads apart from unread. A 403 or 404
+  from code scanning or Dependabot (off for that repo) is skipped; anything
+  else fails the run, which writes `vuln-feed failed`. `post-ops-events.sh`
+  posts in chunks under the ingestion API's 1 MB limit, and the `vuln-feed
+  ok` row is written only after every chunk is in. Log Analytics reserves
+  `Title` as a column name, so the finding's text is `Summary`.
 - **`pre-commit run --all-files` skips untracked files.** `git add` new files
   before `make lint`, or terraform-docs, tflint and checkov never see them.
 
@@ -167,7 +187,7 @@ and workspace resolved by name, never by remote state.
   event tables keep 90 days (azure-container-apps), so the delta never shows
   on 60d or 90d, and console logs keep the workspace's 30, so errors reach
   back 30 days at most.
-- **The pages are Apps, SLOs, Platform and Overall**, the estate's rows sliced by
+- **The pages are Apps, SLOs, Platform, Overall and Security**, the estate's rows sliced by
   `Apps.All`, plus the whole subscription's costs. `/` is a tile per page
   with its headline figures (`PagesController.Home`): it reads the apps
   index's queries (`Queries.IndexQueries`, so the warm-up covers both),
@@ -196,7 +216,7 @@ and workspace resolved by name, never by remote state.
   (303) to the slug. Only the deploy query is required on the app pages; on Platform
   none is, and each failure renders a "couldn't read" card. The old
   `/deployments`, `/ops` and `/costs` (to `/overall`) redirect (303, not 301: browsers keep
-  a permanent redirect for good). The session and cost-feed checks write a
+  a permanent redirect for good). The session, cost-feed and vuln-feed checks write a
   row every run, so Platform counts "no row in 48 hours" as a problem
   (`PagesController.AlwaysReport`) rather than leaving their section out.
 - **SLOs are `/slo` (a tile per app) and `/slo/<slug>`** (`Slo.cs`,
@@ -215,6 +235,19 @@ and workspace resolved by name, never by remote state.
   wrong the latency SLI reads "no data" rather than failing. Neither KQL is
   exercised by the tests; check them against the workspace. The home page
   reads the SLO queries too (`Queries.HomeQueries`), so the warm-up covers them.
+- **Security is `/security` (a tile per repo, then per ZAP-scanned app) and
+  `/security/<repo>`** (`Vulnerabilities.cs`). One query for the feed's
+  rows (7 days) and one for security-testing's `scan_finished` lines
+  (14 days, the passive scan is weekly), both fixed windows, so the range
+  picker is hidden; the home page reads the first and the warm-up both
+  (`Queries.WarmQueries`). The latest run is picked in C#
+  (`Vulnerabilities.LatestRun`), stale after 36 hours. Waivers
+  (`State == "accepted"`) are listed apart and never counted as open. ZAP
+  tiles are the latest passive scan per target; active scans are on demand
+  and emailed, so they are left out. An alert link is rendered only when it
+  starts with `https://github.com/` (`Vulnerabilities.SafeLink`). A repo
+  not in the latest run is a 404; if the query failed the page says so
+  instead. Neither KQL is exercised by the tests.
 - **App errors are console-log lines** (`Errors.cs`): `ERROR` or
   `CRITICAL`, or a 5xx access line, grouped in C# by first line with
   UUIDs, hex ids, numbers and quoted values masked. The query caps each
