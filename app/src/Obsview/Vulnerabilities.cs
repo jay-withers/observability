@@ -348,7 +348,7 @@ public static class Vulnerabilities
                 Str(root, "url") ?? "",
                 Str(root, "profile") ?? "",
                 Str(root, "mode") ?? "",
-                Str(root, "status") ?? "",
+                Str(root, "status") is { Length: > 0 } status ? status : "unknown",
                 risks,
                 root.TryGetProperty("over_threshold", out var over) && over.ValueKind == JsonValueKind.True);
         }

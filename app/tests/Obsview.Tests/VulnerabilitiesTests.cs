@@ -203,4 +203,11 @@ public class VulnerabilitiesTests
         Assert.Equal(0, scan.Count("High"));
         Assert.Equal("Medium", scan.Worst);
     }
+
+    [Fact]
+    public void A_scan_with_no_status_reads_unknown_not_blank()
+    {
+        var line = """{"source":"sectest","event":"scan_finished","target":"ca-gymlog-dev","profile":"passive","risks":{}}""";
+        Assert.Equal("unknown", Vulnerabilities.ParseScans([R.Of(("TimeGenerated", Now), ("Log_s", line))]).Single().Status);
+    }
 }
