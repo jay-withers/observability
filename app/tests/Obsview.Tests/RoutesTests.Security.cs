@@ -200,4 +200,32 @@ public partial class RoutesTests
         Assert.Contains("didn't finish", html, StringComparison.Ordinal);
         Assert.Contains("not scanned", html, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Home_says_not_scanned_rather_than_clean_when_some_repos_are_unscanned()
+    {
+        var rows = VulnerabilitiesTests.Complete([
+            VulnerabilitiesTests.Row("health", "codeql", "low"),
+            VulnerabilitiesTests.Row("toolchain", Vulnerabilities.Unscanned, ""),
+        ]);
+        using var app = new TestApp { Source = Only("Vulnerabilities_CL", rows), Clock = Clocks.At("2026-12-02T12:00:00Z") };
+        using var client = await app.SignedIn();
+        var tile = Tiles(await Text(client, "/"))[4];
+        Assert.Contains("<span class=\"badge sev-unscanned\">1 not scanned</span>", tile, StringComparison.Ordinal);
+        Assert.DoesNotContain("no critical or high", tile, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Home_still_says_critical_first_when_repos_are_also_unscanned()
+    {
+        var rows = VulnerabilitiesTests.Complete([
+            VulnerabilitiesTests.Row("health", "trivy", "critical"),
+            VulnerabilitiesTests.Row("toolchain", Vulnerabilities.Unscanned, ""),
+        ]);
+        using var app = new TestApp { Source = Only("Vulnerabilities_CL", rows), Clock = Clocks.At("2026-12-02T12:00:00Z") };
+        using var client = await app.SignedIn();
+        var tile = Tiles(await Text(client, "/"))[4];
+        Assert.Contains("<span class=\"badge sev-critical\">1 critical</span>", tile, StringComparison.Ordinal);
+        Assert.Contains("1 not scanned", tile, StringComparison.Ordinal);
+    }
 }

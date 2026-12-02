@@ -159,6 +159,11 @@
       {
       <span class="badge sev-high">@sec.High high</span>
       }
+      else if (sec.Unscanned > 0)
+      {
+      @* Nothing critical or high among what was scanned, but not everything was. *@
+      <span class="badge sev-unscanned">@sec.Unscanned not scanned</span>
+      }
       else
       {
       <span class="badge sev-clean">no critical or high</span>
