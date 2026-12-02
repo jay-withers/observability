@@ -121,4 +121,16 @@ public partial class RoutesTests
         Assert.Contains("<div class=\"value\">0</div>", home, StringComparison.Ordinal);
         Assert.DoesNotContain("sev-critical", home, StringComparison.Ordinal);
     }
+
+    /// <summary>An unscanned repo's empty waiting card must not read as clean either.</summary>
+    [Fact]
+    public async Task Security_an_unscanned_repo_page_never_says_nothing_is_waiting()
+    {
+        using var app = new TestApp { Source = SecuritySource([Vuln("dark", Vulnerabilities.Unscanned, "")]), Clock = Clocks.At(SecNow) };
+        using var client = await app.SignedIn();
+        var page = await Text(client, "/security/dark");
+        var waiting = page[page.IndexOf("id=\"waiting\"", StringComparison.Ordinal)..page.IndexOf("id=\"waivers\"", StringComparison.Ordinal)];
+        Assert.DoesNotContain("No Trivy CVEs waiting", waiting, StringComparison.Ordinal);
+        Assert.Contains("Not scanned", waiting, StringComparison.Ordinal);
+    }
 }

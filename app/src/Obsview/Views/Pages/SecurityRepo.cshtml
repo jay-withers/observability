@@ -51,7 +51,11 @@ else
 
 <h2 class="section-title" id="waiting">Waiting upstream</h2>
 <div class="card">
-  @if (r.Waiting.Count == 0)
+  @if (r.Waiting.Count == 0 && r.Unscanned)
+  {
+  <p class="empty">Not scanned: code scanning is off for this repository, so nothing waiting doesn't mean clean.</p>
+  }
+  else if (r.Waiting.Count == 0)
   {
   <p class="empty">No Trivy CVEs waiting on an upstream fix.</p>
   }
