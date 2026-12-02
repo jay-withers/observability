@@ -88,13 +88,14 @@ public sealed record RepoSecurity(
     public int Unreasoned => Waivers.Count(w => w.NoReason);
 
     /// <summary>
-    /// The worst actionable severity, else <c>waiting</c> (only upstream
-    /// findings), <c>unscanned</c> or <c>clean</c>. Waivers never raise it.
+    /// The worst actionable severity, else <c>unscanned</c>, <c>waiting</c>
+    /// (only upstream findings) or <c>clean</c>, in <see cref="Order"/>'s
+    /// precedence. Waivers never raise it.
     /// </summary>
     public string Worst => Actionable.Count > 0
         ? Actionable[0].Severity is { Length: > 0 } s ? s : "unknown"
-        : Waiting.Count > 0 ? Vulnerabilities.Waiting
-        : Unscanned ? Vulnerabilities.Unscanned : Vulnerabilities.Clean;
+        : Unscanned ? Vulnerabilities.Unscanned
+        : Waiting.Count > 0 ? Vulnerabilities.Waiting : Vulnerabilities.Clean;
 
     /// <summary>What the badge says: the worst actionable severity, "waiting upstream", "not scanned" or "clean".</summary>
     public string Label => Worst switch

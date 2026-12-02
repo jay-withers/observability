@@ -253,6 +253,21 @@ public class VulnerabilitiesTests
         Assert.Equal("sev-waiting", Vulnerabilities.Tone(repo.Worst));
     }
 
+    /// <summary>The badge and the order read unscanned before waiting, so they agree.</summary>
+    [Fact]
+    public void An_unscanned_repo_with_waiting_findings_reads_and_sorts_as_unscanned()
+    {
+        var view = Build(
+            Row("toolchain", Vulnerabilities.Unscanned, ""),
+            Row("toolchain", "trivy", "critical", cve: "CVE-2026-9"),
+            Row("other", Vulnerabilities.Unscanned, ""),
+            Row("waiting", "trivy", "critical", cve: "CVE-2026-9"));
+        var toolchain = view.Find("toolchain")!;
+        Assert.Equal(Vulnerabilities.Unscanned, toolchain.Worst);
+        Assert.Equal("not scanned", toolchain.Label);
+        Assert.Equal(["toolchain", "other", "waiting"], view.Repos.Select(r => r.Repo));
+    }
+
     [Fact]
     public void Repos_sort_by_actionable_severity_then_by_what_is_waiting()
     {
