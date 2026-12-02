@@ -139,7 +139,10 @@ and workspace resolved by name, never by remote state.
   (with `/attempts/<n>`, so a re-run is its own run), ending with a
   `run-complete` row (Repo empty). `post-ops-events.sh` posts chunks under
   the ingestion API's 1 MB limit in order and stops at the first refused,
-  so that row lands only if every row before it did. Readers take the
+  so that row lands only if every row before it did. (Ingestion can make
+  the rows of a run visible out of order for a minute or two, so the closing
+  row may briefly show before an earlier chunk's rows: accepted, since the
+  next page load after the cache expires reads them all.) Readers take the
   newest run with it, estate-wide, not per repo, so an archived repo or a
   fixed alert drops out on the next run and a half-posted run never passes
   for current. A repo with nothing gets a `none` row, so clean reads apart

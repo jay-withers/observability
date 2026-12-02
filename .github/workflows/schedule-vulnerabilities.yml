@@ -75,7 +75,8 @@ jobs:
       - name: Record the findings
         run: |
           scripts/post-ops-events.sh "$RUNNER_TEMP/vulnerabilities.json" Vulnerabilities_CL
-          jq -r '"\(map(.Repo) | unique | length) repo(s): \(map(select(.State == "open" and .Severity == "critical")) | length) critical, \(map(select(.State == "open" and .Severity == "high")) | length) high open; \(map(select(.State == "accepted")) | length) checkov waiver(s)."' \
+          # The run-complete row (Repo empty) is no repo: left out, as the script does.
+          jq -r 'map(select(.Repo != "")) | "\(map(.Repo) | unique | length) repo(s): \(map(select(.State == "open" and .Severity == "critical")) | length) critical, \(map(select(.State == "open" and .Severity == "high")) | length) high open; \(map(select(.State == "accepted")) | length) waiver(s)."' \
             "$RUNNER_TEMP/vulnerabilities.json" >> "$GITHUB_STEP_SUMMARY"
 
       # Without a login there is no way to post, so that failure shows only as
