@@ -284,7 +284,11 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             }
 
             Add("cost-feed", "Costs_CL", "ok", "Posted 184 Costs_CL row(s).");
-            Add("vuln-feed", "Vulnerabilities_CL", "ok", "Posted 14 Vulnerabilities_CL row(s).");
+            // Today's run died part-way through posting, as the Security
+            // page's "didn't finish" banner says; every earlier one was fine.
+            Add("vuln-feed", "Vulnerabilities_CL", back == 0 ? "failed" : "ok", back == 0
+                ? "Reading or posting the findings failed: see the run."
+                : "Posted 16 Vulnerabilities_CL row(s).");
         }
 
         return rows;

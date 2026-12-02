@@ -228,4 +228,25 @@ public partial class RoutesTests
         Assert.Contains("<span class=\"badge sev-critical\">1 critical</span>", tile, StringComparison.Ordinal);
         Assert.Contains("1 not scanned", tile, StringComparison.Ordinal);
     }
+
+    /// <summary>The demo's unfinished run and its feed check agree: Platform shows the feed failed.</summary>
+    [Fact]
+    public async Task Demo_feed_check_fails_with_the_unfinished_run()
+    {
+        using var app = new TestApp();
+        using var client = await app.SignedIn();
+        Assert.Contains("didn't finish", await Text(client, "/security"), StringComparison.Ordinal);
+        var platform = await Text(client, "/platform?days=7");
+        Assert.Contains("Vulnerabilities_CL <small>vuln-feed</small>", platform, StringComparison.Ordinal);
+        Assert.Contains("Reading or posting the findings failed", platform, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Demo_feed_check_was_ok_before_the_unfinished_run()
+    {
+        var rows = await new DemoLogs(DateTimeOffset.UtcNow).QueryAsync(Ops.Kql("dev"), TimeSpan.FromDays(7));
+        var feed = Ops.Parse(rows).Where(e => e.Kind == "vuln-feed").OrderBy(e => e.When).ToList();
+        Assert.Equal("failed", feed[^1].Status);
+        Assert.All(feed[..^1], e => Assert.Equal("ok", e.Status));
+    }
 }
