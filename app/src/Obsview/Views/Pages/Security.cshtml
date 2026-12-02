@@ -68,7 +68,7 @@ else
   {
   <div class="card nav-tile">
     <div class="head"><span class="title">@s.Title</span></div>
-    <div>@if (s.Status != "completed") {@SecurityHtml.Badge("critical", $"scan {s.Status}")} else {@SecurityHtml.Badge(s.Worst, s.Worst == Vulnerabilities.Clean ? "no alerts" : $"worst {s.Worst.ToLowerInvariant()}")}@if (s.OverThreshold) {<text> </text>@SecurityHtml.Badge("high", "over threshold")}</div>
+    <div>@if (s.Failed) {@SecurityHtml.Badge("critical", $"scan {s.Status}")} else {@SecurityHtml.Badge(s.Worst, s.Worst == Vulnerabilities.Clean ? "no alerts" : $"worst {s.Worst.ToLowerInvariant()}")}@if (s.OverThreshold) {<text> </text>@SecurityHtml.Badge("high", "over threshold")}</div>
     <ul class="slis">
       @foreach (var risk in Vulnerabilities.RiskLevels)
       {

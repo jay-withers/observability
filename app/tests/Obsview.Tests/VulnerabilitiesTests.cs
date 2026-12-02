@@ -336,4 +336,18 @@ public class VulnerabilitiesTests
         Assert.StartsWith("union isfuzzy=true Vulnerabilities_CL,", Vulnerabilities.Kql, StringComparison.Ordinal);
         Assert.Contains("datatable(", Vulnerabilities.Kql, StringComparison.Ordinal);
     }
+
+    /// <summary>A scan that didn't complete needs action before any finding: it sorts first.</summary>
+    [Fact]
+    public void A_failed_scan_sorts_before_scans_with_findings()
+    {
+        var scans = Vulnerabilities.ParseScans(
+            [
+                Scan("ca-gymlog-dev", 1, risks: """{"High":3}"""),
+                Scan("ca-finances-dev", 1, risks: "{}", status: "error"),
+                Scan("ca-observability-dev", 1),
+            ],
+            "dev");
+        Assert.Equal(["Finances", "Health", "Observability"], scans.Select(s => s.Title));
+    }
 }

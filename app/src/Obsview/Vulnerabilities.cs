@@ -118,6 +118,9 @@ public sealed record DastScan(
 {
     public int Count(string risk) => Risks.GetValueOrDefault(risk);
 
+    /// <summary>The scan didn't complete (an error, a timeout): its counts say nothing.</summary>
+    public bool Failed => Status != "completed";
+
     /// <summary>The highest risk level with an alert, or <c>clean</c>.</summary>
     public string Worst => Vulnerabilities.RiskLevels.FirstOrDefault(r => Count(r) > 0) ?? Vulnerabilities.Clean;
 }
@@ -366,7 +369,7 @@ public static class Vulnerabilities
     }
 
     /// <summary>
-    /// Each target's latest <see cref="Profile"/> scan, worst first. A line
+    /// Each target's latest <see cref="Profile"/> scan, failed ones first, then worst first. A line
     /// not from one of <see cref="ScanJobs"/>, that isn't JSON, isn't a
     /// <c>sectest</c> <c>scan_finished</c> event or names no target is skipped.
     /// </summary>
@@ -390,8 +393,10 @@ public static class Vulnerabilities
             }
         }
 
+        // A scan that didn't complete first: it needs action before any finding.
         return [.. latest.Values
-            .OrderBy(s => s.Worst == Clean ? RiskLevels.Count : IndexIn(RiskLevels, s.Worst))
+            .OrderBy(s => s.Failed ? 0 : 1)
+            .ThenBy(s => s.Worst == Clean ? RiskLevels.Count : IndexIn(RiskLevels, s.Worst))
             .ThenByDescending(s => s.Worst == Clean ? 0 : s.Count(s.Worst))
             .ThenBy(s => s.Title, StringComparer.Ordinal)];
     }
