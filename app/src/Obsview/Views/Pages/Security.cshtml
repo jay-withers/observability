@@ -13,10 +13,18 @@
 }
 else if (v.Repos.Count == 0)
 {
-<div class="card"><p class="empty">No rows from the vulnerability feed in the last @((int)Vulnerabilities.Window.TotalDays) days. Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says whether it ran.</p></div>
+@if (v.Unfinished is { } partial)
+{
+<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
+}
+<div class="card"><p class="empty">No complete run of the vulnerability feed in the last @((int)Vulnerabilities.Window.TotalDays) days. Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says whether it ran.</p></div>
 }
 else
 {
+@if (v.Unfinished is { } partial)
+{
+<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
+}
 <p class="sub">From <code>Vulnerabilities_CL</code>, the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now)@if (Vulnerabilities.SafeLink(v.RunUrl) is { } run) {<text> (<a href="@run" rel="noopener" target="_blank">run</a>)</text>}: @v.Critical critical and @v.High high open, @v.Fixable with a fix, @v.Waivers checkov waiver@(Fmt.S(v.Waivers)).</p>
 @if (v.Stale)
 {
@@ -27,10 +35,10 @@ else
   {
   <a class="card nav-tile" href="/security/@r.Repo?days=@days">
     <div class="head"><span class="title">@r.Title</span><span class="go" aria-hidden="true">›</span></div>
-    <div>@SecurityHtml.Badge(r.Worst, r.Worst == Vulnerabilities.Clean ? "clean" : $"worst {r.Worst}")</div>
+    <div>@SecurityHtml.Badge(r.Worst, r.Label)</div>
     @if (r.Open.Count == 0)
     {
-    <div class="value small">No open findings</div>
+    <div class="value small">@(r.Unscanned ? "Code scanning and Dependabot are off" : "No open findings")</div>
     }
     else
     {

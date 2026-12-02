@@ -83,10 +83,10 @@ public sealed partial class Queries(ILogsSource source, Settings settings, ILogg
     /// The Security pages' queries: the vulnerability feed's rows and the
     /// DAST scans', each over its own fixed window whatever the range.
     /// </summary>
-    public static Dictionary<string, (string Kql, TimeSpan Window)> SecurityQueries() => new(StringComparer.Ordinal)
+    public Dictionary<string, (string Kql, TimeSpan Window)> SecurityQueries() => new(StringComparer.Ordinal)
     {
         ["vulns"] = (Vulnerabilities.Kql, Vulnerabilities.Window),
-        ["dast"] = (Vulnerabilities.ZapKql, Vulnerabilities.ZapWindow),
+        ["dast"] = (Vulnerabilities.ZapKql(settings.Environment), Vulnerabilities.ZapWindow),
     };
 
     /// <summary>

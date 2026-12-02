@@ -89,9 +89,15 @@ public partial class RoutesTests
         using var app = new TestApp { Source = new FakeSource() };
         using var client = await app.SignedIn();
         var html = await Text(client, "/security");
-        Assert.Contains("No rows from the vulnerability feed", html, StringComparison.Ordinal);
+        Assert.Contains("No complete run of the vulnerability feed", html, StringComparison.Ordinal);
         Assert.Contains("No passive ZAP scan logged", html, StringComparison.Ordinal);
-        Assert.Contains("No findings recorded", Tiles(await Text(client, "/"))[4], StringComparison.Ordinal);
+        var tile = Tiles(await Text(client, "/"))[4];
+        Assert.Contains("No feed data in 7 days", tile, StringComparison.Ordinal);
+        Assert.DoesNotContain("no critical or high", tile, StringComparison.Ordinal);
+        // With nothing to look a repo up in, its page says so rather than 404.
+        using var repo = await Get(client, "/security/health");
+        Assert.Equal(HttpStatusCode.OK, repo.StatusCode);
+        Assert.Contains("No complete run of the vulnerability feed", await repo.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -104,7 +110,7 @@ public partial class RoutesTests
             VulnerabilitiesTests.Row("health", "trivy", "critical", cve: "CVE-3", url: "https://github.com/jay-withers/health/security/code-scanning/9"),
         ];
         // Rows of the latest run, as now as the clock.
-        using var app = new TestApp { Source = Only("Vulnerabilities_CL", rows), Clock = Clocks.At("2026-12-02T12:00:00Z") };
+        using var app = new TestApp { Source = Only("Vulnerabilities_CL", VulnerabilitiesTests.Complete(rows)), Clock = Clocks.At("2026-12-02T12:00:00Z") };
         using var client = await app.SignedIn();
         var html = await Text(client, "/security/health");
         Assert.DoesNotContain("evil.example", html, StringComparison.Ordinal);
@@ -116,7 +122,7 @@ public partial class RoutesTests
     [Fact]
     public async Task A_stale_feed_says_so()
     {
-        List<Row> rows = [VulnerabilitiesTests.Row("health", "none", "", hoursAgo: 3)];
+        var rows = VulnerabilitiesTests.Complete([VulnerabilitiesTests.Row("health", "none", "", hoursAgo: 3)]);
         using var app = new TestApp { Source = Only("Vulnerabilities_CL", rows), Clock = Clocks.At("2026-12-04T12:00:00Z") };
         using var client = await app.SignedIn();
         Assert.Contains("<strong>Stale.</strong>", await Text(client, "/security"), StringComparison.Ordinal);
@@ -133,5 +139,65 @@ public partial class RoutesTests
         Assert.Contains("1 critical</span>", tile, StringComparison.Ordinal);
         Assert.Contains("<div class=\"value\">3</div>", tile, StringComparison.Ordinal);
         Assert.Contains("3 waivers", tile, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unfinished_run_is_said_and_the_last_complete_one_shown()
+    {
+        List<Row> rows =
+        [
+            VulnerabilitiesTests.Row("health", "dependabot", "high", run: "https://github.com/jay-withers/observability/actions/runs/1", hoursAgo: 27),
+            VulnerabilitiesTests.Done("https://github.com/jay-withers/observability/actions/runs/1", hoursAgo: 27),
+            VulnerabilitiesTests.Row("health", "dependabot", "critical", cve: "CVE-HALF", hoursAgo: 3),
+        ];
+        using var app = new TestApp { Source = Only("Vulnerabilities_CL", rows), Clock = Clocks.At("2026-12-02T12:00:00Z") };
+        using var client = await app.SignedIn();
+        foreach (var path in new[] { "/security", "/security/health" })
+        {
+            var html = await Text(client, path);
+            Assert.Contains("The latest feed run, from 2026-12-02 09:00 UTC, didn't finish; showing the run from 2026-12-01 09:00 UTC.", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("CVE-HALF", html, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("last run incomplete", Tiles(await Text(client, "/"))[4], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unscanned_repo_reads_not_scanned_never_clean()
+    {
+        var rows = VulnerabilitiesTests.Complete([VulnerabilitiesTests.Row("toolchain", Vulnerabilities.Unscanned, "")]);
+        using var app = new TestApp { Source = Only("Vulnerabilities_CL", rows), Clock = Clocks.At("2026-12-02T12:00:00Z") };
+        using var client = await app.SignedIn();
+        var tile = Tiles(await Text(client, "/security")).Single(t => t.Contains("/security/toolchain?", StringComparison.Ordinal));
+        Assert.Contains("not scanned</span>", tile, StringComparison.Ordinal);
+        Assert.DoesNotContain("clean", tile, StringComparison.Ordinal);
+        var page = await Text(client, "/security/toolchain");
+        Assert.Contains("Not scanned: code scanning and Dependabot are both off", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("No open code scanning or Dependabot alerts.", page, StringComparison.Ordinal);
+        Assert.Contains("1 not scanned", Tiles(await Text(client, "/"))[4], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/security/Market-Agent")]
+    [InlineData("/security/MARKET-AGENT")]
+    public async Task A_repo_is_found_whatever_the_case(string path)
+    {
+        using var app = new TestApp();
+        using var client = await app.SignedIn();
+        using var response = await Get(client, path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("CKV_AZURE_42", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Demo_shows_a_failed_scan_and_never_another_apps_line()
+    {
+        using var app = new TestApp();
+        using var client = await app.SignedIn();
+        var html = await Text(client, "/security");
+        var dast = html[html.IndexOf("id=\"dast\"", StringComparison.Ordinal)..];
+        Assert.Contains("scan error", dast, StringComparison.Ordinal);
+        Assert.Contains("didn't finish", html, StringComparison.Ordinal);
+        Assert.Contains("not scanned", html, StringComparison.Ordinal);
     }
 }

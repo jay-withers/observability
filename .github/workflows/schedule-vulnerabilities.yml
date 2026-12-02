@@ -4,8 +4,10 @@ name: schedule-vulnerabilities
 # repository's open code scanning (Trivy, CodeQL) and Dependabot alerts, and
 # its accepted checkov skips, and this posts them to the platform's
 # Vulnerabilities_CL table for obsview's Security view. Every run posts the
-# whole estate under one RunUrl; readers take the latest run's rows, so a
-# fixed alert or an archived repo drops out on the next run.
+# whole estate under one RunUrl (each re-run attempt its own), ending with a
+# run-complete row; readers take the latest run that has one, so a fixed
+# alert or an archived repo drops out on the next run, and a run that died
+# part-way through posting is passed over.
 #
 # The feed reports on itself as one OpsEvents_CL `vuln-feed` row, `ok` or
 # `failed`, so a broken feed raises the platform's ops_event_bad alert rather
@@ -34,7 +36,8 @@ jobs:
     env:
       EVENTS_INGESTION_ENDPOINT: ${{ vars.EVENTS_INGESTION_ENDPOINT }}
       EVENTS_DCR_IMMUTABLE_ID: ${{ vars.EVENTS_DCR_IMMUTABLE_ID }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # The attempt too: a re-run's rows must not join the first attempt's.
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -65,9 +68,10 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: scripts/check-vulnerabilities.sh jay-withers "$RUN_URL" > "$RUNNER_TEMP/vulnerabilities.json"
 
-      # post-ops-events.sh posts in chunks under the API's 1 MB limit, and
-      # fails on the first one refused, which fails the job before the feed
-      # row below can read `ok`.
+      # post-ops-events.sh posts in chunks under the API's 1 MB limit, in
+      # order, and fails on the first one refused: the run-complete row is
+      # last, so it lands only if everything did, and the job fails before
+      # the feed row below can read `ok`.
       - name: Record the findings
         run: |
           scripts/post-ops-events.sh "$RUNNER_TEMP/vulnerabilities.json" Vulnerabilities_CL

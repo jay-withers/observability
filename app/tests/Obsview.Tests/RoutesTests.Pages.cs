@@ -266,7 +266,7 @@ public partial class RoutesTests
         var queries = new Queries(spy, settings, Microsoft.Extensions.Logging.Abstractions.NullLogger<Queries>.Instance);
         await queries.WarmAsync();
         Assert.Contains(queries.ReadyQuery(), spy.Calls);
-        Assert.Contains((Vulnerabilities.ZapKql, Vulnerabilities.ZapWindow), spy.Calls);
+        Assert.Contains((Vulnerabilities.ZapKql(settings.Environment), Vulnerabilities.ZapWindow), spy.Calls);
         Assert.Equal(queries.WarmQueries(Queries.DefaultRange, DateTimeOffset.UtcNow).Count, spy.Calls.Count);
     }
 

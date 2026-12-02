@@ -321,6 +321,8 @@ table.objectives small { color: var(--muted); }
 .sev-high { --dot: var(--status-serious); }
 .sev-medium { --dot: var(--status-warning); }
 .sev-low, .sev-note, .sev-waived { --dot: var(--status-neutral); }
+/* Not scanned is a gap to close, not a severity: the warning colour. */
+.sev-unscanned { --dot: var(--status-warning); }
 .sev-clean { --dot: var(--status-good); }
 /* The DAST tiles open nothing, so they are divs laid out like the links. */
 div.nav-tile { display: flex; flex-direction: column; gap: 6px; min-height: 128px; }

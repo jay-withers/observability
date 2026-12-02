@@ -433,7 +433,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         // and either query may fail alone: its section says so.
         var span = Queries.Range(days);
         var now = clock.GetUtcNow();
-        var got = await queries.GatherAsync(Queries.SecurityQueries(), cancellationToken).ConfigureAwait(false);
+        var got = await queries.GatherAsync(queries.SecurityQueries(), cancellationToken).ConfigureAwait(false);
         var vulnRows = queries.Ok(got["vulns"], "vulnerabilities");
         var scanRows = queries.Ok(got["dast"], "dast-scans");
         var model = new SecurityPage
@@ -446,7 +446,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
             Release = Release(),
             AppSlugs = Slugs,
             View = vulnRows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(vulnRows), now),
-            Scans = scanRows is null ? null : Vulnerabilities.ParseScans(scanRows),
+            Scans = scanRows is null ? null : Vulnerabilities.ParseScans(scanRows, settings.Environment),
             Now = now,
         };
         return View("Security", model);
@@ -456,8 +456,9 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     public async Task<IActionResult> SecurityRepo(string repo, string? days, CancellationToken cancellationToken)
     {
         // One repo's open findings and its accepted checkov waivers. A repo
-        // the latest run didn't read is a 404; if the query failed there is
-        // no telling, so the page says it couldn't read rather than guessing.
+        // the latest run didn't read is a 404; if the query failed, or the
+        // feed has no complete run at all, there is no telling, so the page
+        // says so rather than guessing.
         if (!RepoName().IsMatch(repo))
         {
             return NotFound();
@@ -465,12 +466,12 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
 
         var span = Queries.Range(days);
         var now = clock.GetUtcNow();
-        var spec = Queries.SecurityQueries()["vulns"];
+        var spec = queries.SecurityQueries()["vulns"];
         var got = (await queries.GatherAsync(new Dictionary<string, (string, TimeSpan)> { ["vulns"] = spec }, cancellationToken).ConfigureAwait(false))["vulns"];
         var rows = queries.Ok(got, "vulnerabilities");
         var view = rows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(rows), now);
         var found = view?.Find(repo);
-        if (view is not null && found is null)
+        if (view is not null && view.Repos.Count > 0 && found is null)
         {
             return NotFound();
         }

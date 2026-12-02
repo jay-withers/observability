@@ -320,17 +320,23 @@ line).
 
 | Source | What | Table |
 | --- | --- | --- |
-| Code scanning | Trivy's image CVEs, CodeQL's alerts, any other tool's | `Vulnerabilities_CL` |
+| Code scanning | Trivy's image CVEs, CodeQL's alerts (quality alerts low or note), any other tool's | `Vulnerabilities_CL` |
 | Dependabot | Vulnerable dependencies | `Vulnerabilities_CL` |
 | checkov | The checks each repo skips (inline, `.checkov.yaml`, its checkov script, pre-commit) | `Vulnerabilities_CL` |
-| ZAP | security-testing's `scan_finished` log lines | `ContainerAppConsoleLogs_CL` |
+| ZAP | security-testing's ZAP jobs' `scan_finished` log lines | `ContainerAppConsoleLogs_CL` |
 
 checkov shows only skips: the pre-commit gate blocks any other failing check
 from merging, so a skip is the only way a finding reaches main. Waivers are
-accepted, so they never raise a repository's severity. The view reads only
-the latest feed run, estate-wide, so a fixed alert or an archived repo drops
-out on the next run; past 36 hours the page says the feed is stale, and its
-`vuln-feed` check on Platform says why. The setup is step 7 of
+accepted, so they never raise a repository's severity. A CodeQL quality alert
+(one with no security severity) reads low or note, so only CVEs and security
+queries count as medium and above. A repository with code scanning and
+Dependabot both off reads "not scanned", never clean.
+
+The view reads only the latest complete feed run, estate-wide, so a fixed
+alert or an archived repo drops out on the next run. A run that died part-way
+through posting is passed over, and the page says it didn't finish; past 36
+hours the page says the feed is stale, and its `vuln-feed` check on Platform
+says why. The ZAP tiles read only security-testing's own ZAP jobs' log lines. The setup is step 7 of
 [First-time setup](#first-time-setup).
 
 ## Costs

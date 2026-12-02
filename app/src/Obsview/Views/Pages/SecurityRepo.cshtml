@@ -2,13 +2,25 @@
 @{ var days = Model.Days; var r = Model.Repo; var v = Model.View; }
 <p class="crumb"><a href="/security?days=@days">Security</a> ›</p>
 <h1>@(r?.Title ?? Model.Name)</h1>
-@if (r is null)
+@if (v is null)
 {
 <div class="card"><p class="empty">Couldn't read the vulnerability feed just now. Try again in a moment.</p></div>
 }
+else if (r is null)
+{
+@if (v.Unfinished is { } partial)
+{
+<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
+}
+<div class="card"><p class="empty">No complete run of the vulnerability feed in the last @((int)Vulnerabilities.Window.TotalDays) days, so nothing to show for this repository. Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says whether it ran.</p></div>
+}
 else
 {
-<p class="lede">@SecurityHtml.Badge(r.Worst, r.Worst == Vulnerabilities.Clean ? "clean" : $"worst {r.Worst}") · @r.Open.Count open, @r.Fixable with a fix, from the feed's run of @Deployments.FormatAgo(v!.Read!.Value, Model.Now).@if (Apps.Find(r.Repo) is { } app && app.Slug == r.Repo) {<text> Deploys, checks and errors are on <a href="/apps/@app.Slug?days=@days">its app page</a>.</text>}</p>
+<p class="lede">@SecurityHtml.Badge(r.Worst, r.Label) · @r.Open.Count open, @r.Fixable with a fix, from the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now).@if (Apps.Find(r.Repo) is { } app && app.Slug == r.Repo) {<text> Deploys, checks and errors are on <a href="/apps/@app.Slug?days=@days">its app page</a>.</text>}</p>
+@if (v.Unfinished is { } partial)
+{
+<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
+}
 @if (v.Stale)
 {
 <p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
@@ -19,7 +31,11 @@ else
 
 <h2 class="section-title" id="findings">Open findings</h2>
 <div class="card">
-  @if (r.Open.Count == 0)
+  @if (r.Open.Count == 0 && r.Unscanned)
+  {
+  <p class="empty">Not scanned: code scanning and Dependabot are both off for this repository, so no findings doesn't mean clean.</p>
+  }
+  else if (r.Open.Count == 0)
   {
   <p class="empty">No open code scanning or Dependabot alerts.</p>
   }

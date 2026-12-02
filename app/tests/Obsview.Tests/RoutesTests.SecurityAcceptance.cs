@@ -51,6 +51,7 @@ public partial class RoutesTests
     private static Row ScanLine(string target, string status = "completed", int high = 0, int medium = 0, int low = 0, int info = 0, string profile = "passive", double daysAgo = 2) =>
         R.Of(
             ("TimeGenerated", R.At(SecNow).AddDays(-daysAgo)),
+            ("Job", "caj-sectest-dev-zap"),
             ("Log_s", JsonSerializer.Serialize(new Dictionary<string, object>
             {
                 ["source"] = "sectest",
@@ -64,13 +65,21 @@ public partial class RoutesTests
                 ["over_threshold"] = high > 0,
             })));
 
-    /// <summary>Vulnerability rows for the feed's query and scan lines for ZAP's; nothing else.</summary>
-    private static FakeSource SecuritySource(List<Row> vulns, List<Row>? scans = null) => new()
+    /// <summary>
+    /// Vulnerability rows for the feed's query and scan lines for ZAP's;
+    /// nothing else. Each run the rows name is closed with its run-complete
+    /// row, as the feed does when every chunk posts.
+    /// </summary>
+    private static FakeSource SecuritySource(List<Row> vulns, List<Row>? scans = null)
     {
-        Rows = (kql, _) => kql.Contains("scan_finished", StringComparison.Ordinal) ? scans ?? []
-            : kql.Split('\n')[0].Contains("Vulnerabilities_CL", StringComparison.Ordinal) ? vulns
-            : [],
-    };
+        var complete = VulnerabilitiesTests.Complete(vulns);
+        return new()
+        {
+            Rows = (kql, _) => kql.Contains("scan_finished", StringComparison.Ordinal) ? scans ?? []
+                : kql.Split('\n')[0].Contains("Vulnerabilities_CL", StringComparison.Ordinal) ? complete
+                : [],
+        };
+    }
 
     private static List<string> RepoTileHrefs(string html) =>
         [.. NavTileHref().Matches(html).Select(m => m.Groups[1].Value).Where(h => h.StartsWith("/security/", StringComparison.Ordinal))];

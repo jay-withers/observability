@@ -34,7 +34,24 @@ public class VulnerabilitiesTests
             ("CreatedAt", Now.AddDays(-5)),
             ("RunUrl", run));
 
-    private static SecurityView Build(params Row[] rows) => Vulnerabilities.Build(Vulnerabilities.Parse(rows), Now);
+    /// <summary>A run's closing row, as check-vulnerabilities.sh writes it last.</summary>
+    internal static Row Done(string run = Run2, double hoursAgo = 3) => R.Of(
+        ("TimeGenerated", Now.AddHours(-hoursAgo)),
+        ("Repo", ""),
+        ("Tool", Vulnerabilities.RunComplete),
+        ("RunUrl", run));
+
+    /// <summary>The rows, each of their runs closed as a complete run is.</summary>
+    internal static List<Row> Complete(IEnumerable<Row> rows)
+    {
+        var list = rows.ToList();
+        var runs = list.Select(r => (Run: r.Text("RunUrl"), When: Times.Parse(r.Get("TimeGenerated"))!.Value)).Distinct().ToList();
+        return [.. list, .. runs.Select(r => R.Of(("TimeGenerated", r.When), ("Repo", ""), ("Tool", Vulnerabilities.RunComplete), ("RunUrl", r.Run)))];
+    }
+
+    private static SecurityView Build(params Row[] rows) => Vulnerabilities.Build(Vulnerabilities.Parse(Complete(rows)), Now);
+
+    private static SecurityView BuildRaw(params Row[] rows) => Vulnerabilities.Build(Vulnerabilities.Parse(rows), Now);
 
     [Fact]
     public void Only_the_latest_run_estate_wide_is_read()
@@ -49,14 +66,95 @@ public class VulnerabilitiesTests
         Assert.Equal(Now.AddHours(-3), view.Read);
     }
 
-    [Fact]
-    public void A_run_with_no_url_is_told_apart_by_its_time()
+    [Theory]
+    [InlineData("")]
+    [InlineData("https://github.com/someone-else/observability/actions/runs/9")]
+    [InlineData("https://evil.example/jay-withers/observability/actions/runs/9")]
+    public void Rows_from_anywhere_but_the_feeds_own_runs_are_ignored(string run)
     {
         var view = Build(
-            Row("health", "dependabot", "high", run: "", hoursAgo: 27),
-            Row("finances", "dependabot", "low", run: "", hoursAgo: 3));
+            Row("health", "dependabot", "critical", run: run, hoursAgo: 1),
+            Row("finances", "dependabot", "low", run: Run1, hoursAgo: 27));
+        Assert.Equal(["finances"], view.Repos.Select(r => r.Repo));
+        Assert.Null(view.Unfinished);
+    }
+
+    [Fact]
+    public void A_run_without_its_closing_row_is_passed_over_and_said()
+    {
+        var view = BuildRaw(
+            Row("health", "dependabot", "high", run: Run1, hoursAgo: 27),
+            Done(Run1, hoursAgo: 27),
+            Row("finances", "dependabot", "critical", run: Run2, hoursAgo: 3)); // never closed
+        Assert.Equal(["health"], view.Repos.Select(r => r.Repo));
+        Assert.Equal(Now.AddHours(-27), view.Read);
+        Assert.Equal(Now.AddHours(-3), view.Unfinished);
+        Assert.Equal(0, view.Critical);
+    }
+
+    [Fact]
+    public void No_complete_run_at_all_is_an_empty_view_that_says_the_run_did_not_finish()
+    {
+        var view = BuildRaw(Row("health", "dependabot", "high"));
+        Assert.Empty(view.Repos);
+        Assert.Null(view.Read);
+        Assert.Equal(Now.AddHours(-3), view.Unfinished);
+    }
+
+    [Fact]
+    public void The_closing_row_is_no_repo_and_counts_nothing()
+    {
+        var view = Build(Row("health", "none", ""));
+        Assert.Equal(["health"], view.Repos.Select(r => r.Repo));
+        Assert.Null(view.Unfinished);
+    }
+
+    [Fact]
+    public void A_rerun_attempt_does_not_add_to_the_first()
+    {
+        // Two attempts of one run: each its own URL and time. Only the newer is read.
+        const string first = Run2 + "/attempts/1";
+        const string second = Run2 + "/attempts/2";
+        var view = Build(
+            Row("health", "dependabot", "high", run: first, hoursAgo: 5),
+            Row("health", "dependabot", "high", run: second, hoursAgo: 3));
+        Assert.Equal(1, view.High);
+        Assert.Equal(second, view.RunUrl);
+    }
+
+    [Fact]
+    public void A_run_is_its_url_and_its_time_together()
+    {
+        // Same URL, older time: rows the latest run's closing row doesn't cover.
+        var view = BuildRaw(
+            Row("health", "dependabot", "high", run: Run2, hoursAgo: 5),
+            Row("finances", "none", "", run: Run2, hoursAgo: 3),
+            Done(Run2, hoursAgo: 3));
         Assert.Equal(["finances"], view.Repos.Select(r => r.Repo));
     }
+
+    [Fact]
+    public void An_unscanned_repo_is_never_clean_and_sorts_between_findings_and_clean()
+    {
+        var view = Build(
+            Row("career", "none", ""),
+            Row("toolchain", Vulnerabilities.Unscanned, ""),
+            Row("health", "codeql", "note"));
+        Assert.Equal(["health", "toolchain", "career"], view.Repos.Select(r => r.Repo));
+        var toolchain = view.Repos[1];
+        Assert.True(toolchain.Unscanned);
+        Assert.Empty(toolchain.Open);
+        Assert.Equal(Vulnerabilities.Unscanned, toolchain.Worst);
+        Assert.Equal("not scanned", toolchain.Label);
+        Assert.Equal(1, view.Unscanned);
+    }
+
+    [Theory]
+    [InlineData("Health")]
+    [InlineData("HEALTH")]
+    [InlineData("health")]
+    public void Repos_are_found_whatever_the_case(string name) =>
+        Assert.Equal("health", Build(Row("health", "none", "")).Find(name)?.Repo);
 
     [Fact]
     public void Repos_are_worst_first_then_by_critical_and_high_counts()
@@ -138,6 +236,7 @@ public class VulnerabilitiesTests
         Assert.Empty(view.Repos);
         Assert.Null(view.Read);
         Assert.False(view.Stale);
+        Assert.Null(view.Unfinished);
     }
 
     [Fact]
@@ -164,14 +263,14 @@ public class VulnerabilitiesTests
 
     // --- DAST -----------------------------------------------------------------
 
-    private static Row Scan(string target, double hoursAgo, string profile = "passive", string risks = """{"Informational":1,"Low":0,"Medium":0,"High":0}""", string status = "completed") =>
-        R.Of(("TimeGenerated", Now.AddHours(-hoursAgo)), ("Log_s",
+    private static Row Scan(string target, double hoursAgo, string profile = "passive", string risks = """{"Informational":1,"Low":0,"Medium":0,"High":0}""", string status = "completed", string job = "caj-sectest-dev-zap") =>
+        R.Of(("TimeGenerated", Now.AddHours(-hoursAgo)), ("Job", job), ("Log_s",
             $$"""{"source":"sectest","event":"scan_finished","target":"{{target}}","url":"https://x","profile":"{{profile}}","mode":"baseline","status":"{{status}}","risks":{{risks}},"report":"r","over_threshold":false}"""));
 
     [Fact]
     public void Scans_are_each_targets_latest_passive_one_worst_first()
     {
-        var scans = Vulnerabilities.ParseScans([
+        var scans = Vulnerabilities.ParseScans(environment: "dev", rows: [
             Scan("ca-gymlog-dev", 200, risks: """{"High":1}"""), // older
             Scan("ca-gymlog-dev", 30, risks: """{"Medium":2,"Low":3}"""),
             Scan("ca-finances-dev", 20, profile: "active", risks: """{"High":4}"""), // active: not shown
@@ -194,12 +293,12 @@ public class VulnerabilitiesTests
     [InlineData("[1, 2]")]
     [InlineData("{\"source\":\"sectest\",")]
     public void Lines_that_are_no_scan_result_are_ignored(string line) =>
-        Assert.Empty(Vulnerabilities.ParseScans([R.Of(("TimeGenerated", Now), ("Log_s", line))]));
+        Assert.Empty(Vulnerabilities.ParseScans(environment: "dev", rows: [R.Of(("TimeGenerated", Now), ("Job", "caj-sectest-dev-zap"), ("Log_s", line))]));
 
     [Fact]
     public void Malformed_risk_counts_are_skipped_not_fatal()
     {
-        var scan = Vulnerabilities.ParseScans([Scan("ca-gymlog-dev", 1, risks: """{"High":"lots","Medium":1}""")]).Single();
+        var scan = Vulnerabilities.ParseScans(environment: "dev", rows: [Scan("ca-gymlog-dev", 1, risks: """{"High":"lots","Medium":1}""")]).Single();
         Assert.Equal(0, scan.Count("High"));
         Assert.Equal("Medium", scan.Worst);
     }
@@ -208,6 +307,33 @@ public class VulnerabilitiesTests
     public void A_scan_with_no_status_reads_unknown_not_blank()
     {
         var line = """{"source":"sectest","event":"scan_finished","target":"ca-gymlog-dev","profile":"passive","risks":{}}""";
-        Assert.Equal("unknown", Vulnerabilities.ParseScans([R.Of(("TimeGenerated", Now), ("Log_s", line))]).Single().Status);
+        Assert.Equal("unknown", Vulnerabilities.ParseScans(environment: "dev", rows: [R.Of(("TimeGenerated", Now), ("Job", "caj-sectest-dev-zap"), ("Log_s", line))]).Single().Status);
+    }
+
+    /// <summary>Any app can print a line that looks like a scan result: only security-testing's ZAP jobs count.</summary>
+    [Theory]
+    [InlineData("caj-gymlog-dev-garmin")]
+    [InlineData("ca-finances-dev")]
+    [InlineData("")]
+    [InlineData("caj-sectest-prod-zap")]
+    public void A_scan_line_from_any_other_workload_is_ignored(string job)
+    {
+        Assert.Empty(Vulnerabilities.ParseScans([Scan("ca-gymlog-dev", 1, risks: """{"High":9}""", job: job)], "dev"));
+        Assert.Single(Vulnerabilities.ParseScans([Scan("ca-gymlog-dev", 1, job: "caj-sectest-dev-zapfull", profile: "passive")], "dev"));
+    }
+
+    [Fact]
+    public void The_scan_query_reads_only_security_testings_jobs()
+    {
+        var kql = Vulnerabilities.ZapKql("dev");
+        Assert.Contains("| where Job in (\"caj-sectest-dev-zap\", \"caj-sectest-dev-zapfull\")", kql, StringComparison.Ordinal);
+        Assert.Contains("column_ifexists(\"ContainerJobName_s\", \"\")", kql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_feed_query_reads_a_missing_table_as_empty()
+    {
+        Assert.StartsWith("union isfuzzy=true Vulnerabilities_CL,", Vulnerabilities.Kql, StringComparison.Ordinal);
+        Assert.Contains("datatable(", Vulnerabilities.Kql, StringComparison.Ordinal);
     }
 }

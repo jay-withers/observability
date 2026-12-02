@@ -144,7 +144,8 @@
     }
     else if (sec.Repos.Count == 0)
     {
-    <div class="value small">No findings recorded in @((int)Vulnerabilities.Window.TotalDays) days</div>
+    <div><span class="badge st-overdue">no data</span></div>
+    <div class="value small">No feed data in @((int)Vulnerabilities.Window.TotalDays) days</div>
     <div class="meta foot">Code scanning, Dependabot, checkov and ZAP</div>
     }
     else
@@ -166,10 +167,14 @@
       {
       <span class="badge st-overdue">stale</span>
       }
+      @if (sec.Unfinished is not null)
+      {
+      <span class="badge st-overdue">last run incomplete</span>
+      }
     </div>
     <div class="value">@(sec.Critical + sec.High)</div>
     <div class="label">critical or high open</div>
-    <div class="meta foot">@sec.Repos.Count repos · @sec.Fixable fixable · @sec.Waivers waiver@(Fmt.S(sec.Waivers))</div>
+    <div class="meta foot">@sec.Repos.Count repos · @sec.Fixable fixable · @sec.Waivers waiver@(Fmt.S(sec.Waivers))@if (sec.Unscanned > 0) {<text> · @sec.Unscanned not scanned</text>}</div>
     }
   </a>
 </div>
