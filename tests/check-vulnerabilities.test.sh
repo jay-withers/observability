@@ -400,3 +400,32 @@ test_vulns_symlinks_are_not_followed() {
   assert_eq "$status" 0 status
   assert_eq "$(rfield '[.[] | .Tool] | join(",")')" none "nothing read through a link"
 }
+
+# One repo's alerts can be far over Linux's 128 KB limit on a single
+# argument (MAX_ARG_STRLEN): the first real run died with "Argument list too
+# long" passing them to jq on its command line. Every source goes in by file.
+test_vulns_a_repo_with_more_than_128kb_of_alerts() {
+  stub_github health
+  mkdir -p "$tmp/gh/health"
+  jq -cn '[range(800) | {html_url: "https://github.com/jay-withers/health/security/dependabot/\(.)",
+    created_at: "2026-11-28T10:00:00Z",
+    dependency: {package: {name: "pkg-\(.)"}, manifest_path: "uv.lock"},
+    security_advisory: {ghsa_id: "GHSA-\(.)", cve_id: "CVE-2026-\(.)", severity: "high", summary: ("x" * 200)},
+    security_vulnerability: {first_patched_version: null}}]' >"$tmp/gh/health/dependabot.json"
+  jq -c '[.[] | {tool: {name: "Trivy"}, html_url: .html_url, created_at: .created_at,
+    rule: {id: .security_advisory.cve_id, security_severity_level: "high", description: .security_advisory.summary},
+    most_recent_instance: {location: {path: "img"}, message: {text: "Package: p\nFixed Version: 1"}}}]' \
+    "$tmp/gh/health/dependabot.json" >"$tmp/gh/health/code-scanning.json"
+  (($(wc -c <"$tmp/gh/health/dependabot.json") > 131072)) || fail "fixture under 128 KB"
+  local src="$tmp/src/health"
+  mkdir -p "$src/terraform"
+  for i in $(seq 1 1500); do
+    printf '  # checkov:skip=CKV_AZURE_%d: %s\n' "$i" "$(printf 'reason %.0s' {1..20})"
+  done >"$src/terraform/main.tf"
+
+  run "${vulns[@]}"
+  assert_eq "$status" 0 "status ($err)"
+  assert_eq "$(rfield '[.[] | select(.Tool == "dependabot")] | length')" 800 "every Dependabot alert"
+  assert_eq "$(rfield '[.[] | select(.Tool == "trivy")] | length')" 800 "every code scanning alert"
+  assert_eq "$(rfield '[.[] | select(.Tool == "checkov")] | length')" 1500 "every skip"
+}

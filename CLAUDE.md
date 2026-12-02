@@ -158,7 +158,9 @@ and workspace resolved by name, never by remote state.
   reaches git through `GIT_CONFIG_*` in its environment, never its
   arguments or the clone's `.git/config`, and no symlink is followed out of
   the clone. Log Analytics reserves `Title` as a column name, so the
-  finding's text is `Summary`.
+  finding's text is `Summary`. API data reaches jq by file (`--slurpfile`)
+  or stdin, never `--arg`/`--argjson`: one repo's alerts can pass Linux's
+  128 KB limit on a single argument, and the first real run died of it.
 - **`pre-commit run --all-files` skips untracked files.** `git add` new files
   before `make lint`, or terraform-docs, tflint and checkov never see them.
 

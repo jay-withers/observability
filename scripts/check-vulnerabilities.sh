@@ -162,17 +162,27 @@ skips() {
 }
 
 for r in $repos; do
-  code="$(alerts "$r" code-scanning)"
-  deps="$(alerts "$r" dependabot)"
-  waived="$(skips "$r")"
+  # Each source goes to jq as a file, never on its command line: one repo's
+  # alerts can pass Linux's 128 KB limit on a single argument
+  # (MAX_ARG_STRLEN), which fails the exec with "Argument list too long".
+  alerts "$r" code-scanning >"$work/code.json"
+  alerts "$r" dependabot >"$work/deps.json"
+  skips "$r" >"$work/waived.json"
   # Both sources off: nothing was scanned, which must never read as clean.
   unscanned=false
-  [[ "$code" == off && "$deps" == off ]] && unscanned=true
-  [[ "$code" == off ]] && code='[]'
-  [[ "$deps" == off ]] && deps='[]'
+  if grep -qx off "$work/code.json" && grep -qx off "$work/deps.json"; then
+    unscanned=true
+  fi
+  for source in code deps; do
+    if grep -qx off "$work/$source.json"; then
+      echo '[]' >"$work/$source.json"
+    fi
+  done
   jq -cn --arg time "$time" --arg run "$run_url" --arg owner "$owner" --arg repo "$r" \
-    --argjson code "$code" --argjson deps "$deps" --argjson waived "$waived" --argjson unscanned "$unscanned" '
-    def row: {TimeGenerated: $time, Repo: $repo, Tool: "", Severity: "", State: "open",
+    --slurpfile code "$work/code.json" --slurpfile deps "$work/deps.json" \
+    --slurpfile waived "$work/waived.json" --argjson unscanned "$unscanned" '
+    $code[0] as $code | $deps[0] as $deps | $waived[0] as $waived
+    | def row: {TimeGenerated: $time, Repo: $repo, Tool: "", Severity: "", State: "open",
               RuleId: "", CveId: "", Package: "", Fixable: false, Location: "", Summary: "",
               AlertUrl: "", CreatedAt: null, RunUrl: $run} + .;
     ([$code[]
