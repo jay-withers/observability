@@ -61,8 +61,10 @@ history() {
   local dir="$work/clone/$1" workflow=.github/workflows/cd-tag.yml text paths=()
   : >"$work/log"
   echo all >"$work/image"
-  # Commits and trees only: no file's content is needed but cd-tag.yml's.
-  github_git "$1" clone --quiet --no-checkout --filter=blob:none "https://github.com/$owner/$1.git" "$dir"
+  # Commits and trees only: no file's content is needed but cd-tag.yml's. Git
+  # fetches that one on demand, and would start its background maintenance,
+  # which can still be writing to the clone while it is deleted below.
+  github_git "$1" clone --quiet --no-checkout --filter=blob:none --config maintenance.auto=false "https://github.com/$owner/$1.git" "$dir"
   # An empty repository has no HEAD, and nothing to read.
   if git -C "$dir" rev-parse --quiet --verify HEAD >/dev/null; then
     TZ=UTC git -C "$dir" log --first-parent --decorate=full --decorate-refs=refs/tags/ \
