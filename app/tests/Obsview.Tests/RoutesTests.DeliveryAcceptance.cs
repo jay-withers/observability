@@ -281,4 +281,55 @@ public partial class RoutesTests
         Assert.DoesNotContain(">0<", tile, StringComparison.Ordinal);
         Assert.Contains("No feed data", tile, StringComparison.Ordinal);
     }
+
+    // --- one source failing at a time -------------------------------------------
+
+    private static async Task<string> DeliveryWithout(string table, string path)
+    {
+        var source = new FakeSource
+        {
+            Rows = (kql, _) => kql.Split('\n')[0] switch
+            {
+                var t when t.Contains("Delivery_CL", StringComparison.Ordinal) =>
+                    [DeliveryTests.Row("finances", "feat", 3, "v1.1.0", 3), DeliveryTests.Done()],
+                var t when t.Contains("Deployments_CL", StringComparison.Ordinal) =>
+                    [DeliveryTests.Deployed("finances", 30, "v1.0.0"), DeliveryTests.Deployed("finances", 2, "v1.1.0", "failed")],
+                var t when t.Contains("Vulnerabilities_CL", StringComparison.Ordinal) =>
+                    VulnerabilitiesTests.Complete([VulnerabilitiesTests.Row("health", "trivy", "critical", cve: "CVE-9001", fixable: true)]),
+                _ => [],
+            },
+        };
+        source.Failing.Add(table);
+        using var app = new TestApp { Source = source, Clock = Clocks.At(DeliveryNow) };
+        using var client = await app.SignedIn();
+        return await Text(client, path);
+    }
+
+    [Fact]
+    public async Task Acceptance_a_failed_delivery_query_still_shows_everything_open()
+    {
+        var html = await DeliveryWithout("Delivery_CL", "/delivery/fixes");
+        Assert.Equal("1", Figures(Section(html, "deploys", "vulnerabilities"))["Still open"]);
+        var vulns = Section(html, "vulnerabilities");
+        Assert.Contains("CVE-9001", vulns, StringComparison.Ordinal);
+        Assert.Equal(("–", "–"), (Figures(vulns)["Fixed"], Figures(vulns)["Typical"]));
+    }
+
+    [Fact]
+    public async Task Acceptance_a_failed_vulnerability_query_reads_no_data_not_zero()
+    {
+        Assert.Equal("–", Figures(Section(await DeliveryWithout("Vulnerabilities_CL", "/delivery/fixes"), "vulnerabilities"))["Still open"]);
+        Assert.Contains("Open vulnerabilities: no data", await DeliveryWithout("Vulnerabilities_CL", "/delivery"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Acceptance_the_index_does_not_say_nothing_is_waiting_when_deploys_cant_be_read()
+    {
+        // With the deploys, this change is waiting; without them, nobody knows.
+        Assert.Contains("1 still to go out", await DeliveryWithout("nothing", "/delivery"), StringComparison.Ordinal);
+        var html = await DeliveryWithout("Deployments_CL", "/delivery");
+        Assert.True(
+            html.Contains("Deploys unavailable", StringComparison.Ordinal) || !html.Contains("0 still to go out", StringComparison.Ordinal),
+            "the Shipped tile says 0 still to go out, with nothing to say the deploys are missing");
+    }
 }

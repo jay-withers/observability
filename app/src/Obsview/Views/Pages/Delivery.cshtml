@@ -18,9 +18,13 @@
     }
     else
     {
+    if (v.NoDeploys is { } why)
+    {
+    <div><span class="badge st-overdue">@why</span></div>
+    }
     <div class="value">@(s.Features + s.Fixes)</div>
     <div class="label">@s.Features feature@(Fmt.S(s.Features)) and @s.Fixes fix@(s.Fixes == 1 ? "" : "es") in @Delivery.Weeks weeks</div>
-    <div class="meta foot">@s.Renovate Renovate update@(Fmt.S(s.Renovate)) · @s.Waiting still to go out</div>
+    <div class="meta foot">@s.Renovate Renovate update@(Fmt.S(s.Renovate)) · @(s.Waiting is { } waiting ? $"{waiting} still to go out" : "dated by release, live or not")</div>
     }
   </a>
 

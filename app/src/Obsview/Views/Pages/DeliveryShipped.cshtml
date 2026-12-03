@@ -43,14 +43,14 @@
 @await Html.PartialAsync("_DeliveryFeed", Model)
 @if (v.Shipped is { } s)
 {
-@if (v.Deploys is null)
+@if (v.NoDeploys is { } why)
 {
-<p class="banner"><strong>@(v.DeploysRead ? "No deploys recorded." : "Deploys unavailable.")</strong> There are no deploys to go by, so every change is dated by its release, live or not.</p>
+<p class="banner"><strong>@(why).</strong> There are no deploys to go by, so every change is dated by its release, live or not.</p>
 }
 <section class="tiles four" aria-label="Headline figures">
   <div class="card tile"><div class="label">Features</div><div class="value">@s.Features</div></div>
   <div class="card tile"><div class="label">Fixes</div><div class="value">@s.Fixes</div></div>
-  <div class="card tile"><div class="label">Still to go out</div><div class="value">@s.Waiting</div><div class="delta">merged, not live or released</div></div>
+  <div class="card tile"><div class="label">Still to go out</div><div class="value">@(s.Waiting?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–")</div><div class="delta">@(s.Waiting is null ? "no data" : "merged, not live or released")</div></div>
   <div class="card tile"><div class="label">Renovate updates</div><div class="value">@s.Renovate</div><div class="delta">not in the chart or lists</div></div>
 </section>
 

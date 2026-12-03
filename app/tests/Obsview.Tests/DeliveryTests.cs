@@ -120,7 +120,7 @@ public class DeliveryTests
             Row("workflows", "feat", 89, "v1.0.0", 89), // before the first week
             Row("appkit", "renovate", 1, "v1.3.1", 1),
             Row("workflows", "fix", 0.1),
-        ]).Shipped!;
+        ], Deployed("health", 1, "v1.0.0")).Shipped!;
         var weeks = view.Charts.Shipped;
         Assert.Equal(12, weeks.Weeks.Count);
         Assert.Equal(["2026-09-14", "2026-11-30"], [weeks.Weeks[0], weeks.Weeks[^1]]);
@@ -139,7 +139,7 @@ public class DeliveryTests
         var view = Delivery.Build(Delivery.Parse([Row("health", "feat", 2, "v9.0.0", 2), Done()]), null, null, Now);
         Assert.False(view.DeploysRead);
         Assert.Null(view.Deploys);
-        Assert.Equal(0, view.Shipped!.Waiting);
+        Assert.Null(view.Shipped!.Waiting); // not known, so not none
         Assert.Equal(1, view.Shipped.Features);
     }
 

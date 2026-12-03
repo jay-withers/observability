@@ -195,6 +195,10 @@
       {
       <span class="badge st-failed">@broken.Open.Count failed deploy@(Fmt.S(broken.Open.Count)) open</span>
       }
+      @if (Model.Delivery is { Shipped: not null, NoDeploys: { } why })
+      {
+      <span class="badge st-overdue">@why</span>
+      }
       @if (Model.Delivery.Feed?.Stale == true)
       {
       <span class="badge st-overdue">stale</span>

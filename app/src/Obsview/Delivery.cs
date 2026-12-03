@@ -30,14 +30,16 @@ public sealed record RepoShipped(string Repo, string Title, IReadOnlyList<Change
     public int Waiting => Changes.Count(c => c.Shipped is null);
 }
 
-/// <summary>What shipped over <see cref="Delivery.Weeks"/> weeks.</summary>
-public sealed record ShippedView(IReadOnlyList<RepoShipped> Repos, int Renovate, ShippedCharts Charts)
+/// <summary>
+/// What shipped over <see cref="Delivery.Weeks"/> weeks.
+/// <paramref name="Waiting"/>, the changes still to go out, is null when there
+/// are no deploys to tell by.
+/// </summary>
+public sealed record ShippedView(IReadOnlyList<RepoShipped> Repos, int Renovate, int? Waiting, ShippedCharts Charts)
 {
     public int Features => Charts.Shipped.Features.Sum();
 
     public int Fixes => Charts.Shipped.Fixes.Sum();
-
-    public int Waiting => Repos.Sum(r => r.Waiting);
 }
 
 public sealed record ShippedCharts(ShippedWeeks Shipped);
@@ -76,7 +78,11 @@ public sealed record DeliveryView(
     RepairView? Deploys,
     RepairView? Fixed,
     OpenVulnerabilities? Open,
-    SecurityView? Security);
+    SecurityView? Security)
+{
+    /// <summary>Why there are no deploys to go by, which every page showing what shipped says; null when there are.</summary>
+    public string? NoDeploys => Deploys is not null ? null : DeploysRead ? "No deploys recorded" : "Deploys unavailable";
+}
 
 /// <summary>
 /// The Delivery view: what shipped, and how long problems took to fix. The
@@ -262,6 +268,7 @@ public static partial class Delivery
         return new ShippedView(
             repos,
             changes.Count(c => c.Row.Kind == "renovate" && c.Shipped is not null),
+            deploys is null ? null : repos.Sum(r => r.Waiting),
             new ShippedCharts(new ShippedWeeks(
                 [.. Enumerable.Range(0, Weeks).Select(i => Times.Iso(first.AddDays(7 * i)))],
                 PerWeek("feat"),

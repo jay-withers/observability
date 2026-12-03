@@ -102,6 +102,20 @@ public partial class RoutesTests
     }
 
     [Theory]
+    [InlineData("/")]
+    [InlineData("/delivery")]
+    [InlineData("/delivery/shipped")]
+    public async Task Every_count_of_what_shipped_says_when_there_are_no_deploys_to_go_by(string path)
+    {
+        Assert.DoesNotContain("Deploys unavailable<", await DeliveryWithout("nothing", path), StringComparison.Ordinal);
+        Assert.Matches("Deploys unavailable\\.?</(span|strong)>", await DeliveryWithout("Deployments_CL", path));
+
+        var none = await DeliveryPage(path, [DeliveryTests.Row("finances", "feat", 2, "v1.0.0", 2)]);
+        Assert.Matches("No deploys recorded\\.?</(span|strong)>", none);
+        Assert.DoesNotContain("0 still to go out", none, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("/delivery")]
     [InlineData("/delivery/fixes")]
     public async Task Delivery_warns_as_security_does_when_the_vulnerability_feed_is_old_or_incomplete(string path)
