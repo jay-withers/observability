@@ -446,5 +446,5 @@ test_vulns_summary_splits_waiting_upstream() {
      ({Repo: "toolchain", Tool: "unscanned", Severity: "", CveId: ""} | r),
      ({Repo: "", Tool: "run-complete", State: "", Severity: "", CveId: ""} | r)]')"
   assert_eq "$(jq -rf "$ROOT/scripts/vulnerabilities-summary.jq" <<<"$rows")" \
-    "2 repo(s): 2 critical and 2 high to act on; 2 more waiting upstream; 1 waiver(s); 1 unscanned" summary
+    "2 repo(s): 2 critical and 2 high to act on; 2 more waiting upstream (1 critical); 1 waiver(s); 1 unscanned" summary
 }
