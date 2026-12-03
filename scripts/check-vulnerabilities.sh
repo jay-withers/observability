@@ -49,40 +49,13 @@ if [[ $# -lt 1 ]]; then
 fi
 owner="$1" run_url="${2:-}"
 
-if [[ -z "${GH_TOKEN:-}" ]]; then
-  echo "check-vulnerabilities: GH_TOKEN is not set." >&2
-  exit 1
-fi
-
-repos="$(gh repo list "$owner" --no-archived --limit 1000 --json name | jq -r '.[].name' | sort)"
-if [[ -z "$repos" ]]; then
-  echo "gh lists no repositories for $owner; refusing to read every repo as clean" >&2
-  exit 1
-fi
-
 time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# What GitHub answers, with a 403 or 404, when a source is off for a repo.
-# Any other refusal (a permission the App lacks, "Resource not accessible by
-# integration", a rate limit) fails the run.
-disabled='no analysis found|Advanced Security must be enabled|Code scanning is not enabled|Dependabot alerts are disabled|Dependabot alerts are not enabled'
-
-# alerts <repo> <code-scanning|dependabot>: the open alerts as one JSON array
-# (every page), or `off` when the source is disabled for the repo.
-alerts() {
-  local pages
-  if pages="$(gh api --paginate "repos/$owner/$1/$2/alerts?state=open&per_page=100" 2>"$work/gh-err")"; then
-    jq -cs 'add // []' <<<"$pages"
-  elif grep -qE 'HTTP 40[34]' "$work/gh-err" && printf '%s\n%s' "$pages" "$(cat "$work/gh-err")" | grep -qiE "$disabled"; then
-    echo "check-vulnerabilities: $1: $2 is off ($(head -n 1 "$work/gh-err")); skipped." >&2
-    echo off
-  else
-    echo "check-vulnerabilities: $1: $2 failed: $(cat "$work/gh-err")" >&2
-    return 1
-  fi
-}
+# shellcheck source=scripts/github-feed.sh
+source "$(dirname "${BASH_SOURCE[0]}")/github-feed.sh"
+repos="$(list_repos)"
 
 # The jq that reads one file's checkov skips, as {path, line, id, reason}.
 # $mode `inline`: `checkov:skip=CKV_X: reason` comments (Terraform, Dockerfile,
@@ -129,22 +102,11 @@ def names($id): test("(^|[^A-Za-z0-9_])" + $id + "([^A-Za-z0-9_]|$)");
 JQ
 
 # skips <repo>: every checkov skip on the default branch, as {sha, skips}.
-# The token reaches git through GIT_CONFIG_* in its environment, never its
-# arguments or the clone's .git/config. A symlink, to a file or a directory,
-# is never followed out of the clone.
+# A symlink, to a file or a directory, is never followed out of the clone.
 skips() {
-  local dir="$work/clone/$1" sha f auth
+  local dir="$work/clone/$1" sha f
   rm -rf "$dir"
-  auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-  if ! GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader \
-    GIT_CONFIG_VALUE_0="Authorization: basic $auth" \
-    git clone --depth 1 --quiet "https://github.com/$owner/$1.git" "$dir" 2>"$work/git-err"; then
-    local why
-    why="$(cat "$work/git-err")"
-    why="${why//$GH_TOKEN/***}"
-    echo "check-vulnerabilities: $1: git clone failed: ${why//$auth/***}" >&2
-    return 1
-  fi
+  github_git "$1" clone --depth 1 --quiet "https://github.com/$owner/$1.git" "$dir"
   # An empty repository clones with no HEAD: no skips, and no commit to link to.
   sha="$(git -C "$dir" rev-parse HEAD 2>/dev/null || echo HEAD)"
   {
@@ -165,8 +127,8 @@ for r in $repos; do
   # Each source goes to jq as a file, never on its command line: one repo's
   # alerts can pass Linux's 128 KB limit on a single argument
   # (MAX_ARG_STRLEN), which fails the exec with "Argument list too long".
-  alerts "$r" code-scanning >"$work/code.json"
-  alerts "$r" dependabot >"$work/deps.json"
+  alerts "$r" code-scanning state=open >"$work/code.json"
+  alerts "$r" dependabot state=open >"$work/deps.json"
   skips "$r" >"$work/waived.json"
   # Both sources off: nothing was scanned, which must never read as clean.
   unscanned=false

@@ -21,8 +21,10 @@ public sealed record Finding(
     string Summary,
     string AlertUrl,
     DateTimeOffset? CreatedAt,
-    string RunUrl)
+    string RunUrl) : IFeedRow
 {
+    public DateTimeOffset RunAt => When;
+
     /// <summary>A waiver (a checkov skip): listed apart, never counted as open.</summary>
     public bool Accepted => State == "accepted";
 
@@ -352,38 +354,10 @@ public static class Vulnerabilities
         _ => RowValues.Number(value) is { } n && n != 0,
     };
 
-    /// <summary>The feed's rows: those of a run of <see cref="RunPrefix"/>'s workflow.</summary>
-    private static List<Finding> Ours(IReadOnlyList<Finding> findings) =>
-        [.. findings.Where(f => f.RunUrl.StartsWith(RunPrefix, StringComparison.Ordinal))];
-
-    /// <summary>
-    /// The newest run's closing row, or null. A run is its <c>RunUrl</c> and
-    /// <c>TimeGenerated</c> together: a re-run attempt has its own URL, and
-    /// its own time.
-    /// </summary>
-    private static Finding? LastComplete(IReadOnlyList<Finding> ours) =>
-        ours.Where(f => f.Sentinel).MaxBy(f => f.When);
-
-    /// <summary>The latest complete run's rows, its closing row left out.</summary>
-    public static List<Finding> LatestRun(IReadOnlyList<Finding> findings)
-    {
-        ArgumentNullException.ThrowIfNull(findings);
-        var ours = Ours(findings);
-        return LastComplete(ours) is { } done
-            ? [.. ours.Where(f => !f.Sentinel && f.RunUrl == done.RunUrl && f.When == done.When)]
-            : [];
-    }
-
     public static SecurityView Build(IReadOnlyList<Finding> findings, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(findings);
-        var ours = Ours(findings);
-        var done = LastComplete(ours);
-        var latest = LatestRun(findings);
-        // A newer row than the complete run's is a run that never closed.
-        var newest = ours.Where(f => !f.Sentinel).MaxBy(f => f.When);
-        DateTimeOffset? unfinished = newest is not null && (done is null || newest.When > done.When) ? newest.When : null;
-        var repos = latest
+        var run = FeedRun.Latest(findings, now);
+        var repos = run.Rows
             .GroupBy(f => f.Repo, StringComparer.Ordinal)
             .Select(g => BuildRepo(g.Key, g))
             .OrderByDescending(r => r.Order)
@@ -395,12 +369,7 @@ public static class Vulnerabilities
             .ThenByDescending(r => r.Waiting.Count)
             .ThenBy(r => r.Repo, StringComparer.Ordinal)
             .ToList();
-        return new SecurityView(
-            repos,
-            done?.When,
-            done?.RunUrl ?? "",
-            done is not null && now - done.When > StaleAfter,
-            unfinished);
+        return new SecurityView(repos, run.Read, run.RunUrl, run.Stale, run.Unfinished);
     }
 
     private static RepoSecurity BuildRepo(string repo, IEnumerable<Finding> rows)

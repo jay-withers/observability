@@ -121,6 +121,10 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         {
             rows = VulnerabilityRows(at);
         }
+        else if (first.Contains("Delivery_CL", StringComparison.Ordinal))
+        {
+            rows = DeliveryRows(at, rng);
+        }
         else if (table == "OpsEvents_CL")
         {
             rows = OpsRows(at, timespan, rng);
@@ -251,7 +255,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
                 Add("heartbeat", job, late ? "overdue" : "ok", late ? "Last success 2 days ago. Overdue after 36h." : "Last success today.");
             }
 
-            foreach (var check in new[] { "cost-feed", "vuln-feed", "expiry", "session" })
+            foreach (var check in new[] { "cost-feed", "vuln-feed", "delivery-feed", "expiry", "session" })
             {
                 Add("heartbeat", $"check: {check}", "ok", "Last row today.");
             }
@@ -289,6 +293,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             Add("vuln-feed", "Vulnerabilities_CL", back == 0 ? "failed" : "ok", back == 0
                 ? "Reading or posting the findings failed: see the run."
                 : "Posted 16 Vulnerabilities_CL row(s).");
+            Add("delivery-feed", "Delivery_CL", "ok", "Posted 260 Delivery_CL row(s).");
         }
 
         return rows;
@@ -358,6 +363,71 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             $"{gh}/observability/actions/runs/1003/attempts/1",
             false,
             ("career", "dependabot", "critical", "open", "GHSA-zzzz-yyyy-xxxx", "CVE-2026-9999", "half-posted", true, "uv.lock", "From the run that didn't finish", $"{gh}/career/security/dependabot/1"));
+        return rows;
+    }
+
+    /// <summary>
+    /// This morning's run of the delivery feed. Each of the demo's deploys
+    /// carries the change it released, so most are live; workflows and appkit
+    /// release without deploying, and the rest are the cases the page tells
+    /// apart: a change waiting for a deploy, a CI fix that needs none, one not
+    /// released yet, and vulnerabilities fixed in hours or weeks.
+    /// </summary>
+    private static List<Row> DeliveryRows(DateTimeOffset now, Random rng)
+    {
+        var run = now.AddHours(-2);
+        var rows = new List<Row>();
+        void Add(string repo, string kind, string summary, DateTimeOffset? happened, string version = "", DateTimeOffset? released = null, string severity = "", DateTimeOffset? started = null) => rows.Add(Make(
+            ("TimeGenerated", run),
+            ("Repo", repo),
+            ("Kind", kind),
+            ("Summary", summary),
+            ("Severity", severity),
+            ("Version", version),
+            ("StartedAt", started),
+            ("HappenedAt", happened),
+            ("ReleasedAt", released),
+            ("Url", repo.Length > 0 ? $"https://github.com/jay-withers/{repo}/pull/{rows.Count + 1}" : ""),
+            ("RunUrl", "https://github.com/jay-withers/observability/actions/runs/2001/attempts/1")));
+
+        (string Kind, string Title)[] titles =
+        [
+            ("feat", "feat: add a weekly summary card"),
+            ("fix", "fix: keep the filter when a page reloads"),
+            ("feat", "feat(api): page through the history"),
+            ("fix", "fix: retry a throttled request"),
+            ("fix", "fix(ui): line up the totals on a phone"),
+        ];
+        foreach (var deploy in DeployRows(now, TimeSpan.FromDays(90), rng))
+        {
+            var merged = ((DateTimeOffset)deploy["TimeGenerated"]!).AddMinutes(-20);
+            var (kind, title) = deploy.Text("Trigger") == "renovate" ? ("renovate", "chore(deps): Update python app base images") : titles[rows.Count % titles.Length];
+            Add(deploy.Text("Repo"), kind, title, merged, deploy.Text("Version"), merged);
+        }
+
+        for (var week = 0; week < 12; week++)
+        {
+            var merged = now.AddDays(-(7 * week) - 2);
+            Add("workflows", week % 3 == 0 ? "fix" : "feat", week % 3 == 0 ? "fix: report a skipped job" : "feat: cache the tool downloads", merged, $"v1.{40 - week}.0", merged);
+            Add("appkit", "renovate", "chore(deps): Lock file maintenance", merged, $"v0.8.{20 - week}", merged);
+        }
+
+        Add("health", "feat", "feat: plan next week's sessions", now.AddDays(-2), "v0.99.0", now.AddDays(-2));
+        Add("health", "fix", "fix(ci): run the tests once per push", now.AddDays(-3), "", now.AddDays(-3));
+        Add("workflows", "fix", "fix: quote the release tag", now.AddHours(-4));
+        (string Repo, string Severity, double Days)[] fixes =
+        [
+            ("health", "critical", 0.4), ("health", "high", 3), ("finances", "high", 5), ("career", "high", 2),
+            ("market-agent", "critical", 1.5), ("observability", "high", 9), ("repo-agent", "high", 12),
+            ("security-testing", "high", 24), ("security-testing", "high", 41),
+        ];
+        for (var i = 0; i < fixes.Length; i++)
+        {
+            var closed = now.AddDays(-(3 + (4 * i)));
+            Add(fixes[i].Repo, "vuln-fixed", $"CVE-2026-{7000 + i}", closed, severity: fixes[i].Severity, started: closed.AddDays(-fixes[i].Days));
+        }
+
+        Add("", Vulnerabilities.RunComplete, "", null);
         return rows;
     }
 

@@ -187,4 +187,40 @@
     <div class="meta foot">@sec.Repos.Count repos · @sec.Fixable fixable · @sec.Waiting waiting upstream · @sec.Waivers waiver@(Fmt.S(sec.Waivers))@if (sec.Unscanned > 0) {<text> · @sec.Unscanned not scanned</text>}</div>
     }
   </a>
+
+  <a class="card nav-tile" href="/delivery?days=@days">
+    <div class="head"><span class="title">Delivery</span><span class="go" aria-hidden="true">›</span></div>
+    <div>
+      @if (Model.Delivery.Deploys is { Open.Count: > 0 } broken)
+      {
+      <span class="badge st-failed">@broken.Open.Count failed deploy@(Fmt.S(broken.Open.Count)) open</span>
+      }
+      @if (Model.Delivery is { Shipped: not null, NoDeploys: { } why })
+      {
+      <span class="badge st-overdue">@why</span>
+      }
+      @if (Model.Delivery.Feed?.Stale == true)
+      {
+      <span class="badge st-overdue">stale</span>
+      }
+      @if (Model.Delivery.Feed?.Unfinished is not null)
+      {
+      <span class="badge st-overdue">last run incomplete</span>
+      }
+    </div>
+    @if (Model.Delivery.Feed is null)
+    {
+    <div class="value small">Delivery unavailable</div>
+    }
+    else if (Model.Delivery.Shipped is not { } shipped)
+    {
+    <div class="value small">No feed data in @((int)Delivery.Window.TotalDays) days</div>
+    }
+    else
+    {
+    <div class="value">@(shipped.Features + shipped.Fixes)</div>
+    <div class="label">features and fixes in @Delivery.Weeks weeks</div>
+    }
+    <div class="meta foot">What shipped, and the time to fix problems</div>
+  </a>
 </div>

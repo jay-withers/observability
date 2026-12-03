@@ -28,7 +28,7 @@
 # with no deploy at all, so a broken deploy event can't pass for a quiet week.
 #
 # And one `heartbeat` row per daily check that writes OpsEvents_CL itself
-# (every root's drift, plus cost-feed, vuln-feed, expiry and session here), `overdue`
+# (every root's drift, plus cost-feed, vuln-feed, delivery-feed, expiry and session here), `overdue`
 # when its newest row is over 36 hours old. A run that dies before it can post
 # (a failed login, a broken checkout) otherwise leaves nothing behind but a red
 # run: ops_events_silent can't see it while these daily rows keep coming.
@@ -106,7 +106,7 @@ let deploys = Deployments_CL
       Detail = iff(isnull(lastdeploy), "No deploy rows in 30 days.",
         strcat("Last deploy row ", format_datetime(lastdeploy, "yyyy-MM-dd HH:mm"), " UTC. Overdue after 14 days."));
 let checks = OpsEvents_CL
-  | where Kind in ("drift", "cost-feed", "vuln-feed", "expiry", "session")
+  | where Kind in ("drift", "cost-feed", "vuln-feed", "delivery-feed", "expiry", "session")
   | extend Check = iff(Kind == "drift", strcat("drift ", Name), Kind),
       removed = repos_known and Kind == "drift" and tostring(split(Name, "/")[0]) !in~ (repos)
   | summarize lastrow = max(TimeGenerated) by Check, removed

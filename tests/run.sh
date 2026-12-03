@@ -11,6 +11,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export ROOT
+# A commit hook runs with GIT_DIR and GIT_INDEX_FILE set to the repository being
+# committed to, which any git a test runs would use instead of its own scratch
+# one, `git init` and `git add` included.
+while read -r var; do
+  unset "$var"
+done < <(git rev-parse --local-env-vars)
 # shellcheck source=tests/lib.sh
 source "$ROOT/tests/lib.sh"
 

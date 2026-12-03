@@ -9,7 +9,7 @@ IMAGE_TAG_EXPLICIT := $(filter-out file,$(origin IMAGE_TAG))
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode expiry sessions costs vulns
+.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode expiry sessions costs vulns delivery
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -220,3 +220,6 @@ costs: ## Print the Costs_CL rows schedule-costs.yml would record
 # which for the owner is all of them.
 vulns: ## Print the Vulnerabilities_CL rows schedule-vulnerabilities.yml would record
 	GH_TOKEN="$$(gh auth token)" scripts/check-vulnerabilities.sh jay-withers
+
+delivery: ## Print the Delivery_CL rows schedule-delivery.yml would record
+	GH_TOKEN="$$(gh auth token)" scripts/check-delivery.sh jay-withers

@@ -168,9 +168,8 @@ public class OpsTests
     }
 
     [Fact]
-    public void The_vulnerability_feed_always_reports()
+    public void The_vulnerability_and_delivery_feeds_always_report()
     {
-        Assert.Contains("vuln-feed", Obsview.Web.PagesController.AlwaysReport);
-        Assert.Equal(["Vulnerability feed"], Obsview.Web.PagesController.Silent(["session", "cost-feed"]));
+        Assert.Equal(["Vulnerability feed", "Delivery feed"], Obsview.Web.PagesController.Silent(["session", "cost-feed"]));
     }
 }

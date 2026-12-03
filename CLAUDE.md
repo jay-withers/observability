@@ -7,12 +7,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Dashboards for the jay-withers Container Apps estate: a scale-to-zero
 container app on the shared environment, reading the shared Log Analytics
 workspace. It shows deployments (`Deployments_CL`), jobs and ops
-(`OpsEvents_CL`), costs (`Costs_CL`), app errors (console logs) and security
-findings (`Vulnerabilities_CL`, plus ZAP's scan logs), as a page per app, a
-Platform page for the shared infrastructure and a Security page. It also runs
+(`OpsEvents_CL`), costs (`Costs_CL`), app errors (console logs), security
+findings (`Vulnerabilities_CL`, plus ZAP's scan logs) and what shipped
+(`Delivery_CL`), as a page per app, a Platform page for the shared
+infrastructure, a Security page and a Delivery page. It also runs
 the checks that feed them: `schedule-expiry`, `schedule-heartbeats`,
-`schedule-session-resources`, `schedule-costs` and
-`schedule-vulnerabilities`. `README.md` covers the
+`schedule-session-resources`, `schedule-costs`, `schedule-vulnerabilities`
+and `schedule-delivery`. `README.md` covers the
 why and the first-time setup; this file covers the traps.
 
 **The container app runs obsview** (`app/`, README "obsview"), an ASP.NET
@@ -161,6 +162,13 @@ and workspace resolved by name, never by remote state.
   finding's text is `Summary`. API data reaches jq by file (`--slurpfile`)
   or stdin, never `--arg`/`--argjson`: one repo's alerts can pass Linux's
   128 KB limit on a single argument, and the first real run died of it.
+- **The delivery feed (`check-delivery.sh`) follows the same rules**, and
+  shares the repo list, alert reading and git sign-in with the vulnerability
+  feed (`scripts/github-feed.sh`). **An app's released commit that changes
+  nothing in its image is sent with a `ReleasedAt` and no `Version`**, because
+  cd-tag may never publish it: the paths come from the `git diff --quiet ...
+  -- <paths>; then` line in that repo's `cd-tag.yml`. Reword that line in an
+  app and its CI and docs fixes read "not live yet" until the next deploy.
 - **`pre-commit run --all-files` skips untracked files.** `git add` new files
   before `make lint`, or terraform-docs, tflint and checkov never see them.
 
@@ -212,7 +220,7 @@ and workspace resolved by name, never by remote state.
   event tables keep 90 days (azure-container-apps), so the delta never shows
   on 60d or 90d, and console logs keep the workspace's 30, so errors reach
   back 30 days at most.
-- **The pages are Apps, SLOs, Platform, Overall and Security**, the estate's rows sliced by
+- **The pages are Apps, SLOs, Platform, Overall, Security and Delivery**, the estate's rows sliced by
   `Apps.All`, plus the whole subscription's costs. `/` is a tile per page
   with its headline figures (`PagesController.Home`): it reads the apps
   index's queries (`Queries.IndexQueries`, so the warm-up covers both),
@@ -241,7 +249,7 @@ and workspace resolved by name, never by remote state.
   (303) to the slug. Only the deploy query is required on the app pages; on Platform
   none is, and each failure renders a "couldn't read" card. The old
   `/deployments`, `/ops` and `/costs` (to `/overall`) redirect (303, not 301: browsers keep
-  a permanent redirect for good). The session, cost-feed and vuln-feed checks write a
+  a permanent redirect for good). The session, cost-feed, vuln-feed and delivery-feed checks write a
   row every run, so Platform counts "no row in 48 hours" as a problem
   (`PagesController.AlwaysReport`) rather than leaving their section out.
 - **SLOs are `/slo` (a tile per app) and `/slo/<slug>`** (`Slo.cs`,
@@ -267,7 +275,7 @@ and workspace resolved by name, never by remote state.
   picker is hidden; the home page reads the first and the warm-up both
   (`Queries.WarmQueries`). The feed's table is read through a fuzzy union,
   so a workspace without it reads as no data. The latest complete run is
-  picked in C# (`Vulnerabilities.LatestRun`: the newest `run-complete` row's
+  picked in C# (`FeedRun.Latest`, shared with Delivery: the newest `run-complete` row's
   `RunUrl` and `TimeGenerated`, from this repo's own runs only), stale
   after 36 hours; a newer run with no closing row shows a "didn't finish"
   banner. With no complete run at all, every Security surface says there is
@@ -288,6 +296,19 @@ and workspace resolved by name, never by remote state.
   (`Vulnerabilities.SafeLink`). Repos are looked up case-insensitively, as
   GitHub's names are; one not in the latest run is a 404, and if the query
   failed the page says so instead. Neither KQL is exercised by the tests.
+- **Delivery is `/delivery` (two tiles), `/delivery/shipped` and
+  `/delivery/fixes`** (`Delivery.cs`), all one view over three queries: the
+  delivery feed, and the deploy and vulnerability queries the other pages
+  cache. A repo in `Apps.All` is an app, whether or not it has deploy rows,
+  and `Delivery.Ship` decides when a change shipped. Changes released before
+  an app's first recorded deploy ship on release. If the deploy query fails or
+  returns nothing at all, everything is dated by its release and the page says
+  so. A failed deploy stays open until the next good one, unless its repo has
+  left `Apps.All`, or it is a target untried for 14 days while its repo has
+  since deployed another (`Delivery.RetiredAfter`). The feed's window is 3 days, not
+  Security's 7, because each run is a full snapshot held in memory. Missing
+  data is null and reads "no data", never zero. The KQL is not exercised by
+  the tests.
 - **App errors are console-log lines** (`Errors.cs`): `ERROR` or
   `CRITICAL`, or a 5xx access line, grouped in C# by first line with
   UUIDs, hex ids, numbers and quoted values masked. The query caps each

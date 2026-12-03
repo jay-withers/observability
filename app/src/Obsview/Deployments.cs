@@ -59,7 +59,8 @@ public sealed record Calendar(string Start, string End, IReadOnlyList<object[]> 
 /// <summary>One lane per app; each point is [time, lane, outcome, version, trigger].</summary>
 public sealed record Timeline(IReadOnlyList<string> Apps, IReadOnlyList<object[]> Points);
 
-public sealed record LeadHistogram(IReadOnlyList<string> Labels, IReadOnlyList<int> Counts);
+/// <summary>Counts per bucket of time; <paramref name="Name"/> is what is counted.</summary>
+public sealed record LeadHistogram(IReadOnlyList<string> Labels, IReadOnlyList<int> Counts, string Name = "Deploys");
 
 /// <summary>
 /// The deployments panels, from <c>Deployments_CL</c> rows to everything on
@@ -173,16 +174,20 @@ public static class Deployments
 
     public static double? Rate(int part, int whole) => whole == 0 ? null : 100.0 * part / whole;
 
-    private static double? MedianLead(IEnumerable<Deploy> deploys)
+    private static double? MedianLead(IEnumerable<Deploy> deploys) =>
+        Median(deploys.Where(d => d.LeadTimeSec is not null).Select(d => d.LeadTimeSec!.Value));
+
+    /// <summary>The middle value, or null when there are none.</summary>
+    public static double? Median(IEnumerable<double> values)
     {
-        var leads = deploys.Where(d => d.LeadTimeSec is not null).Select(d => d.LeadTimeSec!.Value).Order().ToList();
-        if (leads.Count == 0)
+        var sorted = values.Order().ToList();
+        if (sorted.Count == 0)
         {
             return null;
         }
 
-        var mid = leads.Count / 2;
-        return leads.Count % 2 == 1 ? leads[mid] : (leads[mid - 1] + leads[mid]) / 2;
+        var mid = sorted.Count / 2;
+        return sorted.Count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 
     private static List<Kpi> BuildKpis(List<Deploy> current, List<Deploy> previous, List<List<Deploy>> perDay, int days)

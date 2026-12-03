@@ -30,6 +30,7 @@
       <a href="/platform?days=@Model.Days" aria-current="@(Model.Page == "platform" ? "page" : null)">Platform</a>
       <a href="/overall?days=@Model.Days" aria-current="@(Model.Page == "overall" ? "page" : null)">Overall</a>
       <a href="/security?days=@Model.Days" aria-current="@(Model.Page == "security" ? "page" : null)">Security</a>
+      <a href="/delivery?days=@Model.Days" aria-current="@(Model.Page == "delivery" ? "page" : null)">Delivery</a>
     </nav>
     @if (Model.Days != 0 && Model.ShowRange)
     {

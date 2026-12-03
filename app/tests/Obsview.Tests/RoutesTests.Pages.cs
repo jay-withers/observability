@@ -237,10 +237,11 @@ public partial class RoutesTests
         using var app = new TestApp { Source = new FakeSource() };
         using var client = await app.SignedIn();
         var html = await Text(client, "/platform");
-        Assert.Contains("3 problems now", html, StringComparison.Ordinal);
+        Assert.Contains("4 problems now", html, StringComparison.Ordinal);
         Assert.Contains("Session resources <small>no row</small>", html, StringComparison.Ordinal);
         Assert.Contains("Cost feed <small>no row</small>", html, StringComparison.Ordinal);
         Assert.Contains("Vulnerability feed <small>no row</small>", html, StringComparison.Ordinal);
+        Assert.Contains("Delivery feed <small>no row</small>", html, StringComparison.Ordinal);
         // An app page has no such checks, so it says nothing about them.
         Assert.DoesNotContain("no row", await Text(client, "/apps/health"), StringComparison.Ordinal);
     }
@@ -249,7 +250,7 @@ public partial class RoutesTests
     public async Task Platform_with_every_always_reporting_check_reporting_is_all_clear()
     {
         var now = DateTimeOffset.UtcNow;
-        List<Row> rows = [.. new[] { ("session", "vm"), ("cost-feed", "Costs_CL"), ("vuln-feed", "Vulnerabilities_CL") }
+        List<Row> rows = [.. new[] { ("session", "vm"), ("cost-feed", "Costs_CL"), ("vuln-feed", "Vulnerabilities_CL"), ("delivery-feed", "Delivery_CL") }
             .Select(e => R.Of(("TimeGenerated", now), ("Kind", e.Item1), ("Name", e.Item2), ("Status", "ok"), ("Detail", "")))];
         using var app = new TestApp { Source = Only("OpsEvents_CL", rows) };
         using var client = await app.SignedIn();

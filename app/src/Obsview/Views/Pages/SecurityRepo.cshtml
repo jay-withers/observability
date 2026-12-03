@@ -8,23 +8,13 @@
 }
 else if (r is null)
 {
-@if (v.Unfinished is { } partial)
-{
-<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
-}
+@await Html.PartialAsync("_VulnerabilityFeed", new VulnerabilityFeedPanel(v, days))
 <div class="card"><p class="empty">No complete run of the vulnerability feed in the last @((int)Vulnerabilities.Window.TotalDays) days, so nothing to show for this repository. Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says whether it ran.</p></div>
 }
 else
 {
 <p class="lede">@SecurityHtml.Badge(r.Worst, r.Label) · @r.Actionable.Count to act on, @r.Waiting.Count waiting upstream, from the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now).@if (Apps.Find(r.Repo) is { } app && app.Slug == r.Repo) {<text> Deploys, checks and errors are on <a href="/apps/@app.Slug?days=@days">its app page</a>.</text>}</p>
-@if (v.Unfinished is { } partial)
-{
-<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
-}
-@if (v.Stale)
-{
-<p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
-}
+@await Html.PartialAsync("_VulnerabilityFeed", new VulnerabilityFeedPanel(v, days))
 <nav class="jump" aria-label="Sections">
   <a href="#findings">To act on</a><a href="#waiting">Waiting upstream</a><a href="#waivers">Accepted waivers</a>
 </nav>

@@ -90,8 +90,20 @@ public sealed partial class Queries(ILogsSource source, Settings settings, ILogg
     };
 
     /// <summary>
-    /// The home page reads the apps index's queries, the SLOs' and the
-    /// vulnerability feed's, so the warm-up covers those pages too.
+    /// The Delivery pages' queries: the delivery feed's rows, and the other
+    /// pages' deploy query (never shorter than 91 days, as long as the table
+    /// keeps) and vulnerability feed.
+    /// </summary>
+    public Dictionary<string, (string Kql, TimeSpan Window)> DeliveryQueries(int span) => new(StringComparer.Ordinal)
+    {
+        ["delivery"] = (Delivery.Kql, Delivery.Window),
+        ["deploys"] = (Deployments.Kql(settings.Environment), Deployments.Window(span)),
+        ["vulns"] = SecurityQueries()["vulns"],
+    };
+
+    /// <summary>
+    /// The home page reads the apps index's queries, the SLOs', and the
+    /// delivery and vulnerability feeds', so the warm-up covers those pages too.
     /// </summary>
     public Dictionary<string, (string Kql, TimeSpan Window)> HomeQueries(int span, DateTimeOffset now)
     {
@@ -101,7 +113,11 @@ public sealed partial class Queries(ILogsSource source, Settings settings, ILogg
             specs[key] = spec;
         }
 
-        specs["vulns"] = SecurityQueries()["vulns"];
+        foreach (var (key, spec) in DeliveryQueries(span))
+        {
+            specs[key] = spec;
+        }
+
         return specs;
     }
 
@@ -165,7 +181,7 @@ public sealed partial class Queries(ILogsSource source, Settings settings, ILogg
         return specs;
     }
 
-    /// <summary>Fill the cache for the home page, /apps, /slo and /security at the default range, so the first open after a start is fast.</summary>
+    /// <summary>Fill the cache for the home page, /apps, /slo, /delivery and /security at the default range, so the first open after a start is fast.</summary>
     public async Task WarmAsync(CancellationToken cancellationToken = default)
     {
         var got = await GatherAsync(WarmQueries(DefaultRange, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);

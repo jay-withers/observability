@@ -67,6 +67,8 @@ public sealed class HomePage : PageModel
 
     /// <summary>The vulnerability feed's latest run; null when its query failed.</summary>
     public SecurityView? Security { get; init; }
+
+    public required DeliveryView Delivery { get; init; }
 }
 
 public sealed class AppsPage : PageModel
@@ -172,9 +174,30 @@ public sealed class SecurityRepoPage : PageModel
     public override string Title => $"{Repo?.Title ?? Name} security · Observability";
 }
 
+/// <summary>/delivery, /delivery/shipped and /delivery/fixes: one view of the same rows.</summary>
+public sealed class DeliveryPage : PageModel
+{
+    public required DeliveryView View { get; init; }
+
+    public required string Name { get; init; }
+
+    public DateTimeOffset Now { get; init; }
+
+    public override string Title => $"{Name} · Observability";
+}
+
 // --- partials ---------------------------------------------------------------
 
 public sealed record DeploymentsPanel(DeploymentsView View, string Group, bool PerApp, int Days, IReadOnlyList<string> AppSlugs);
+
+public sealed record VulnerabilityFeedPanel(SecurityView View, int Days);
+
+/// <summary>
+/// <paramref name="View"/> is null when there is no data on what was fixed,
+/// <paramref name="Open"/> when there is none on what is open: they can come
+/// from different feeds, so either shows without the other.
+/// </summary>
+public sealed record RepairsPanel(string Title, string Group, RepairView? View, IReadOnlyList<Repair>? Open, string OpenNote, DateTimeOffset Now);
 
 public sealed record OpsPanel(OpsView View, string Group, bool PerApp, int Days, IReadOnlyList<string> Silent);
 
