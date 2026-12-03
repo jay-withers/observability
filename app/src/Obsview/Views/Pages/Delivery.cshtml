@@ -3,6 +3,10 @@
 <h1>Delivery</h1>
 <p class="lede">What the repositories ship, and how long problems take to fix. Open a tile for its page.</p>
 @await Html.PartialAsync("_DeliveryFeed", Model)
+@if (v.Security is { } security)
+{
+@await Html.PartialAsync("_VulnerabilityFeed", new VulnerabilityFeedPanel(security, days))
+}
 
 <div class="nav-tiles pair">
   <a class="card nav-tile" href="/delivery/shipped?days=@days">

@@ -190,8 +190,14 @@ public sealed class DeliveryPage : PageModel
 
 public sealed record DeploymentsPanel(DeploymentsView View, string Group, bool PerApp, int Days, IReadOnlyList<string> AppSlugs);
 
-/// <summary><paramref name="Open"/> is null when there is no data on what is open.</summary>
-public sealed record RepairsPanel(string Title, string Group, RepairView View, IReadOnlyList<Repair>? Open, string OpenNote, DateTimeOffset Now);
+public sealed record VulnerabilityFeedPanel(SecurityView View, int Days);
+
+/// <summary>
+/// <paramref name="View"/> is null when there is no data on what was fixed,
+/// <paramref name="Open"/> when there is none on what is open: they can come
+/// from different feeds, so either shows without the other.
+/// </summary>
+public sealed record RepairsPanel(string Title, string Group, RepairView? View, IReadOnlyList<Repair>? Open, string OpenNote, DateTimeOffset Now);
 
 public sealed record OpsPanel(OpsView View, string Group, bool PerApp, int Days, IReadOnlyList<string> Silent);
 

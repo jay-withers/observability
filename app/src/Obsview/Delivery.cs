@@ -64,10 +64,10 @@ public sealed record OpenVulnerabilities(IReadOnlyList<Repair> Actionable, int W
 /// there: <paramref name="Feed"/> when the query failed (its <c>Read</c> is
 /// null when there is no complete run), <paramref name="Shipped"/> and
 /// <paramref name="Fixed"/> without a complete run, <paramref name="Deploys"/>
-/// without a deploy row (<paramref name="DeploysRead"/> is false when that
-/// query failed, and every change is then dated by its release),
-/// <paramref name="Open"/> without a complete run of the
-/// vulnerability feed.
+/// without a deploy row, when every change is dated by its release
+/// (<paramref name="DeploysRead"/> tells a failed query from an empty one),
+/// <paramref name="Open"/> without a complete run of the vulnerability feed,
+/// <paramref name="Security"/>.
 /// </summary>
 public sealed record DeliveryView(
     FeedRun<DeliveryRow>? Feed,
@@ -75,7 +75,8 @@ public sealed record DeliveryView(
     bool DeploysRead,
     RepairView? Deploys,
     RepairView? Fixed,
-    OpenVulnerabilities? Open);
+    OpenVulnerabilities? Open,
+    SecurityView? Security);
 
 /// <summary>
 /// The Delivery view: what shipped, and how long problems took to fix. The
@@ -92,6 +93,12 @@ public static partial class Delivery
 
     /// <summary>How far back a repair counts: what the feed reads and the event tables keep.</summary>
     public const int FixDays = 90;
+
+    /// <summary>
+    /// Apps deploy most weeks, so a target untried this long is gone, and a
+    /// failure newer than this is always shown.
+    /// </summary>
+    public static readonly TimeSpan RetiredAfter = TimeSpan.FromDays(14);
 
     /// <summary>
     /// Room for two missed runs, after which the view is empty rather than
@@ -168,39 +175,39 @@ public static partial class Delivery
         var run = feed?.Read is null ? null : feed.Rows;
         return new DeliveryView(
             feed,
-            run is null ? null : BuildShipped(run, deploys, now),
+            run is null ? null : BuildShipped(run, deploys is { Count: > 0 } ? deploys : null, now),
             deploys is not null,
             deploys is { Count: > 0 } ? BuildRepairs(Incidents(deploys, now), DeployBuckets, "Failed deploys") : null,
             run is null ? null : BuildRepairs(FixedVulnerabilities(run), VulnerabilityBuckets, "Vulnerabilities"),
-            security?.Read is null ? null : StillOpen(security));
+            security?.Read is null ? null : StillOpen(security),
+            security);
     }
 
     // --- shipped -------------------------------------------------------------
 
     /// <summary>
-    /// When a change shipped. <paramref name="deploys"/> are its repo's,
-    /// oldest first; none means the repo isn't an app, and its release is when
-    /// it shipped. An app's change ships with the first successful deploy at
-    /// or above its version, with two exceptions that ship on release:
-    /// one released before the app's first recorded deploy, and one with no
-    /// version, which changes nothing in the app's image (check-delivery.sh),
-    /// so no deploy may ever follow it.
+    /// When a change shipped. <paramref name="deploys"/> are its app's, oldest
+    /// first; null means its release is when it shipped, as the repo isn't an
+    /// app (or there are no deploys to go by). An app's change ships with the
+    /// first successful deploy at or above its version, with two exceptions
+    /// that ship on release: one released before the app's first recorded
+    /// deploy, and one with no version, which changes nothing in the app's
+    /// image (check-delivery.sh), so no deploy may ever follow it.
     /// </summary>
-    public static Change Ship(DeliveryRow row, IReadOnlyList<Deploy> deploys)
+    public static Change Ship(DeliveryRow row, IReadOnlyList<Deploy>? deploys)
     {
         ArgumentNullException.ThrowIfNull(row);
-        ArgumentNullException.ThrowIfNull(deploys);
         if (row.ReleasedAt is not { } released)
         {
-            return new Change(row, null, deploys.Count > 0 ? NotLive : NotReleased);
+            return new Change(row, null, deploys is null ? NotReleased : NotLive);
         }
 
-        if (deploys.Count == 0 || ParseVersion(row.Version) is not { } version)
+        if (deploys is null || ParseVersion(row.Version) is not { } version)
         {
             return new Change(row, released);
         }
 
-        if (released < deploys[0].When && (ParseVersion(deploys[0].Version) is not { } first || version < first))
+        if (deploys.Count > 0 && released < deploys[0].When && (ParseVersion(deploys[0].Version) is not { } first || version < first))
         {
             return new Change(row, released);
         }
@@ -208,6 +215,8 @@ public static partial class Delivery
         var live = deploys.FirstOrDefault(d => d.Succeeded && ParseVersion(d.Version) >= version);
         return new Change(row, live?.When, live is null ? NotLive : "");
     }
+
+    private static bool IsApp(string repo) => Apps.All.Any(a => a.Slug == repo);
 
     private static ShippedView BuildShipped(IReadOnlyList<DeliveryRow> run, IReadOnlyList<Deploy>? deploys, DateTimeOffset now)
     {
@@ -220,7 +229,7 @@ public static partial class Delivery
             .GroupBy(r => r.Repo, StringComparer.Ordinal)
             .SelectMany(g =>
             {
-                var mine = byRepo[g.Key].ToList();
+                var mine = deploys is not null && IsApp(g.Key) ? byRepo[g.Key].ToList() : null;
                 return g.Select(r => Ship(r, mine));
             })
             .Where(c => c.Shipped is not { } at || Times.Day(at) >= first)
@@ -263,12 +272,17 @@ public static partial class Delivery
 
     /// <summary>
     /// Failed deploys: consecutive failed or rolled-back deploys of one app are
-    /// one incident, from the first to the next success.
+    /// one incident, from the first to the next success. One left open is
+    /// dropped when nothing will ever close it: its repo is no longer an app,
+    /// or it is a target (<c>App</c>) its repo no longer deploys, which is
+    /// taken to be so once it has gone untried for <see cref="RetiredAfter"/>
+    /// while the repo has since deployed another.
     /// </summary>
     public static List<Repair> Incidents(IEnumerable<Deploy> deploys, DateTimeOffset now)
     {
         var incidents = new List<Repair>();
-        foreach (var app in deploys.OrderBy(d => d.When).GroupBy(d => d.Label, StringComparer.Ordinal))
+        var all = deploys.OrderBy(d => d.When).ToList();
+        foreach (var app in all.GroupBy(d => d.Label, StringComparer.Ordinal))
         {
             Repair? open = null;
             foreach (var d in app)
@@ -284,7 +298,10 @@ public static partial class Delivery
                 }
             }
 
-            if (open is not null)
+            var last = app.Last();
+            var retired = !IsApp(last.Repo)
+                || (now - last.When > RetiredAfter && all.Any(d => d.Repo == last.Repo && d.Label != last.Label && d.Succeeded && d.When > last.When));
+            if (open is not null && !retired)
             {
                 incidents.Add(open);
             }

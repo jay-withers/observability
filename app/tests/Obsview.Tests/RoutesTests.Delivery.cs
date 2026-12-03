@@ -86,6 +86,40 @@ public partial class RoutesTests
     }
 
     [Fact]
+    public async Task Shipped_promises_nothing_else_on_the_page_when_its_feed_fails()
+    {
+        using var app = new TestApp { Source = new FakeSource { FailAll = true } };
+        using var client = await app.SignedIn();
+        Assert.DoesNotContain("rest of the page", await Text(client, "/delivery/shipped"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Shipped_dates_by_release_when_no_deploy_is_recorded_at_all()
+    {
+        var html = await DeliveryPage("/delivery/shipped", [DeliveryTests.Row("finances", "feat", 2, "v1.0.0", 2)]);
+        Assert.Contains("<strong>No deploys recorded.</strong>", html, StringComparison.Ordinal);
+        Assert.Equal("1", Figures(html)["Features"]);
+    }
+
+    [Theory]
+    [InlineData("/delivery")]
+    [InlineData("/delivery/fixes")]
+    public async Task Delivery_warns_as_security_does_when_the_vulnerability_feed_is_old_or_incomplete(string path)
+    {
+        List<Row> feed = [DeliveryTests.Row("health", "feat", 1)];
+        var stale = VulnerabilitiesTests.Complete([VulnerabilitiesTests.Row("health", "trivy", "high", cve: "CVE-1", fixable: true, hoursAgo: 30)]);
+        var html = await DeliveryPage(path, feed, vulns: stale);
+        Assert.Contains("<strong>Stale.</strong>", html, StringComparison.Ordinal);
+        Assert.Contains("<code>vuln-feed</code>", html, StringComparison.Ordinal);
+
+        const string newer = "https://github.com/jay-withers/observability/actions/runs/77";
+        var partial = VulnerabilitiesTests.Complete([VulnerabilitiesTests.Row("health", "trivy", "high", cve: "CVE-1", fixable: true, hoursAgo: 10)]);
+        html = await DeliveryPage(path, feed, vulns: [.. partial, VulnerabilitiesTests.Row("health", "trivy", "high", run: newer, hoursAgo: 1)]);
+        Assert.Contains("<strong>Incomplete run.</strong>", html, StringComparison.Ordinal);
+        Assert.Contains("<code>vuln-feed</code>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Shipped_says_when_the_deploys_cant_be_read()
     {
         List<Row> rows = [DeliveryTests.Row("health", "feat", 1, "v9.0.0", 1, url: "https://evil.example/x"), DeliveryTests.Done()];

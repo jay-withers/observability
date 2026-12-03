@@ -43,9 +43,9 @@
 @await Html.PartialAsync("_DeliveryFeed", Model)
 @if (v.Shipped is { } s)
 {
-@if (!v.DeploysRead)
+@if (v.Deploys is null)
 {
-<p class="banner"><strong>Deploys unavailable.</strong> Couldn't read the deploys just now, so every change is dated by its release, live or not.</p>
+<p class="banner"><strong>@(v.DeploysRead ? "No deploys recorded." : "Deploys unavailable.")</strong> There are no deploys to go by, so every change is dated by its release, live or not.</p>
 }
 <section class="tiles four" aria-label="Headline figures">
   <div class="card tile"><div class="label">Features</div><div class="value">@s.Features</div></div>

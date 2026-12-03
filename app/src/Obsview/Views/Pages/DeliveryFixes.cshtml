@@ -17,15 +17,12 @@ else
 }
 
 <h2 class="section-title" id="vulnerabilities">Vulnerabilities</h2>
-<p class="lede">How long critical and high alerts stayed open, waiting for an upstream fix included. Each CVE or rule counts once per repository and tool. Past bulk clean-ups skew the early figures.</p>
-@if (v.Fixed is { } f)
+<p class="lede">How long critical and high alerts stayed open, waiting for an upstream fix included. Each CVE or rule counts once per repository and tool, and again if it came back. Past bulk clean-ups skew the early figures.</p>
+@if (v.Security is { } security)
 {
-@await Html.PartialAsync("_Repairs", new RepairsPanel("Vulnerabilities", "vulns", f, v.Open?.Actionable, "to act on", Model.Now))
+@await Html.PartialAsync("_VulnerabilityFeed", new VulnerabilityFeedPanel(security, days))
 }
-else
-{
-<div class="card"><p class="empty">No data on fixed vulnerabilities.</p></div>
-}
+@await Html.PartialAsync("_Repairs", new RepairsPanel("Vulnerabilities", "vulns", v.Fixed, v.Open?.Actionable, "to act on", Model.Now))
 @if (v.Open is { Waiting: > 0 } o)
 {
 <p class="lede" style="margin-top:10px">@o.Waiting more critical or high can't be fixed yet: no fixed version is published upstream. They are on <a href="/security?days=@days">Security</a>.</p>

@@ -299,10 +299,13 @@ and workspace resolved by name, never by remote state.
 - **Delivery is `/delivery` (two tiles), `/delivery/shipped` and
   `/delivery/fixes`** (`Delivery.cs`), all one view over three queries: the
   delivery feed, and the deploy and vulnerability queries the other pages
-  cache. A repo with rows in `Deployments_CL` is an app, and `Delivery.Ship`
-  decides when a change shipped. Changes released before an app's first
-  recorded deploy ship on release. If the deploy query fails, everything is
-  dated by its release and the page says so. The feed's window is 3 days, not
+  cache. A repo in `Apps.All` is an app, whether or not it has deploy rows,
+  and `Delivery.Ship` decides when a change shipped. Changes released before
+  an app's first recorded deploy ship on release. If the deploy query fails or
+  returns nothing at all, everything is dated by its release and the page says
+  so. A failed deploy stays open until the next good one, unless its repo has
+  left `Apps.All`, or it is a target untried for 14 days while its repo has
+  since deployed another (`Delivery.RetiredAfter`). The feed's window is 3 days, not
   Security's 7, because each run is a full snapshot held in memory. Missing
   data is null and reads "no data", never zero. The KQL is not exercised by
   the tests.

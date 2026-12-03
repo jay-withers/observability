@@ -40,7 +40,7 @@ public class DeliveryTests
     private static DeliveryView Build(IEnumerable<Row> rows, params Row[] deploys) =>
         Delivery.Build(Delivery.Parse([.. rows, Done()]), Apps.ParseDeploys(deploys), null, Now);
 
-    /// <summary>One change against its repo's deploys.</summary>
+    /// <summary>One change against its app's deploys.</summary>
     private static Change Ship(Row change, params Row[] deploys) =>
         Delivery.Ship(Delivery.Parse([change])[0], [.. Apps.ParseDeploys(deploys).OrderBy(d => d.When)]);
 
@@ -97,8 +97,9 @@ public class DeliveryTests
     [Fact]
     public void A_repo_that_deploys_nothing_ships_on_release()
     {
-        Assert.Equal(Now.AddDays(-4), Ship(Row("workflows", "feat", 5, "v1.2.0", 4)).Shipped);
-        Assert.Equal("not released yet", Ship(Row("workflows", "feat", 5)).Waiting);
+        var view = Build([Row("workflows", "feat", 5, "v1.2.0", 4), Row("workflows", "feat", 5)], Deployed("health", 1, "v1.0.0")).Shipped!;
+        Assert.Equal(["not released yet", ""], view.Repos[0].Changes.Select(c => c.Waiting));
+        Assert.Equal(Now.AddDays(-4), view.Repos[0].Changes[1].Shipped);
     }
 
     [Fact]
@@ -162,6 +163,42 @@ public class DeliveryTests
         var open = Assert.Single(view.Open);
         Assert.Equal(("career", Now.AddDays(-2)), (open.Label, open.Start));
         Assert.Equal([0, 0, 0, 2, 0], view.Charts.Lead.Counts);
+    }
+
+    [Fact]
+    public void An_open_failure_of_a_repo_that_is_no_longer_an_app_is_dropped()
+    {
+        var view = Build(
+            [],
+            Deployed("retired", 9, "v1.0.0", "failed"),
+            Deployed("retired", 8, "v1.0.1"),
+            Deployed("retired", 5, "v1.1.0", "failed")).Deploys!;
+        Assert.Empty(view.Open);
+        Assert.Single(view.Fixed); // what it did fix still counts
+    }
+
+    [Theory]
+    [InlineData(20, 2, 0)] // a fortnight untried while the repo deploys something else: retired or renamed
+    [InlineData(10, 2, 1)] // recent enough to be a real failure
+    [InlineData(20, 25, 1)] // nothing else has deployed since, so the repo is only quiet
+    public void An_open_failure_of_a_target_its_repo_no_longer_deploys_is_dropped(double failed, double otherDeployed, int open)
+    {
+        var view = Build(
+            [],
+            Deployed("observability", failed, "v0.1.0", "failed", app: "grafana"),
+            Deployed("observability", otherDeployed, "v0.2.0", app: "observability")).Deploys!;
+        Assert.Equal(open, view.Open.Count);
+    }
+
+    [Fact]
+    public void A_failure_still_being_retried_stays_open_however_old()
+    {
+        var view = Build(
+            [],
+            Deployed("market-agent", 40, "v1.0.0", "failed", app: "api"),
+            Deployed("market-agent", 3, "v1.4.0", "failed", app: "api"),
+            Deployed("market-agent", 2, "v1.4.0", app: "dashboard")).Deploys!;
+        Assert.Equal(Now.AddDays(-40), Assert.Single(view.Open).Start);
     }
 
     [Fact]

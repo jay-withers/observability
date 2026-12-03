@@ -13,23 +13,13 @@
 }
 else if (v.Repos.Count == 0)
 {
-@if (v.Unfinished is { } partial)
-{
-<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
-}
+@await Html.PartialAsync("_VulnerabilityFeed", new VulnerabilityFeedPanel(v, days))
 <div class="card"><p class="empty">No complete run of the vulnerability feed in the last @((int)Vulnerabilities.Window.TotalDays) days. Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says whether it ran.</p></div>
 }
 else
 {
-@if (v.Unfinished is { } partial)
-{
-<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
-}
+@await Html.PartialAsync("_VulnerabilityFeed", new VulnerabilityFeedPanel(v, days))
 <p class="sub">From <code>Vulnerabilities_CL</code>, the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now)@if (Vulnerabilities.SafeLink(v.RunUrl) is { } run) {<text> (<a href="@run" rel="noopener" target="_blank">run</a>)</text>}: @v.Critical critical and @v.High high to act on; @if (v.Waiting > 0) {var split = Vulnerabilities.CriticalHigh(v.WaitingCritical, v.WaitingHigh);<text>@v.Waiting more waiting upstream@(split.Count > 0 ? $" ({string.Join(", ", split)})" : ""); </text>}@v.Waivers checkov waiver@(Fmt.S(v.Waivers)).</p>
-@if (v.Stale)
-{
-<p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
-}
 <div class="nav-tiles apps-grid">
   @foreach (var r in v.Repos)
   {
