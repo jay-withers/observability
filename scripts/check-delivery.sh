@@ -14,9 +14,13 @@
 #     ReleasedAt when that tag's own commit merged, which is when cd-tag
 #     tagged it (the tags are lightweight, so have no date of their own).
 #   - Critical and high alerts closed as fixed, from code scanning (Trivy,
-#     CodeQL) and Dependabot: one `vuln-fixed` row per tool and CVE or rule,
-#     from its earliest alert opening to its latest closing. A source that is
-#     off for the repo is skipped, as in check-vulnerabilities.sh.
+#     CodeQL) and Dependabot: one `vuln-fixed` row for each period a tool's
+#     CVE or rule was open, from its first alert opening to its last closing.
+#     Alerts open at the same time are one period, and one that came back later
+#     is another. A CVE or rule with an alert still open isn't fixed, so has no
+#     row. An alert GitHub reopened keeps its first opening date and only its
+#     last fix, so that one can't be told from a single long period. A source
+#     that is off for the repo is skipped, as in check-vulnerabilities.sh.
 #
 # **A released commit that changes nothing in an app's image has no Version**,
 # only a ReleasedAt: cd-tag publishes a release only when the paths it diffs
@@ -78,11 +82,12 @@ history() {
 
 for r in $repos; do
   # Each source goes to jq as a file, never on its command line, which Linux
-  # caps at 128 KB an argument. Code scanning takes one severity at a time.
-  # Without the filter, one repo alone has over 11,000 fixed alerts.
-  alerts "$r" code-scanning "state=fixed&severity=critical" >"$work/critical.json"
-  alerts "$r" code-scanning "state=fixed&severity=high" >"$work/high.json"
-  alerts "$r" dependabot "state=fixed&severity=critical,high" >"$work/deps.json"
+  # caps at 128 KB an argument. Code scanning takes one severity at a time
+  # (without the filter, one repo alone has over 11,000 fixed alerts), and
+  # every state when none is named.
+  alerts "$r" code-scanning severity=critical >"$work/critical.json"
+  alerts "$r" code-scanning severity=high >"$work/high.json"
+  alerts "$r" dependabot "state=open,fixed&severity=critical,high" >"$work/deps.json"
   for source in critical high deps; do
     if grep -qx off "$work/$source.json"; then
       echo '[]' >"$work/$source.json"
@@ -117,12 +122,19 @@ for r in $repos; do
               Url: ((.title | capture("\\(#(?<n>\\d+)\\)$") | "\($url)/pull/\(.n)") // "\($url)/commit/\(.sha)")})]
        + ([($critical[0][], $high[0][]
             | {tool: .tool.name, id: .rule.id, severity: .rule.security_severity_level,
-               created_at, fixed_at, html_url}),
+               state, created_at, fixed_at, html_url}),
            ($deps[0][]
             | {tool: "dependabot", id: (.security_advisory | .cve_id // .ghsa_id),
-               severity: .security_advisory.severity, created_at, fixed_at, html_url})]
-          | map(select((.fixed_at // "") >= $since))
+               severity: .security_advisory.severity, state, created_at, fixed_at, html_url})]
           | group_by([.tool, .id])
+          | map(select(any(.state == "open") | not)
+                | map(select(.state == "fixed")) | sort_by(.created_at)
+                # Each period is the alerts in it: one joins the last period
+                # if it opened before that one was all fixed.
+                | reduce .[] as $alert ([];
+                    if length > 0 and $alert.created_at <= (.[-1] | map(.fixed_at) | max)
+                    then .[-1] += [$alert] else . + [[$alert]] end)
+                | .[] | select((map(.fixed_at) | max) >= $since))
           | map(max_by(.fixed_at) as $last
                 | {Kind: "vuln-fixed", Summary: $last.id, HappenedAt: $last.fixed_at, Url: $last.html_url,
                    Severity: (if any(.severity == "critical") then "critical" else "high" end),

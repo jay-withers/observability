@@ -67,11 +67,15 @@ shows() {
   field "map(select(.Kind != \"run-complete\") | $1) | join(\"; \")"
 }
 
-# alert <id> <severity> <created> <fixed> <url>: a fixed code scanning alert.
+# alert <id> <severity> <created> <fixed> <url>: a fixed code scanning alert,
+# each time in days ago; an open one when <fixed> is `open`.
 alert() {
+  local fixed=""
+  [[ "$4" == open ]] || fixed="$(date -u -d "$4 days ago" +%FT%TZ)"
   jq -cn --arg id "$1" --arg severity "$2" --arg created "$(date -u -d "$3 days ago" +%FT%TZ)" \
-    --arg fixed "$(date -u -d "$4 days ago" +%FT%TZ)" --arg url "$5" \
-    '{tool: {name: "Trivy"}, rule: {id: $id, security_severity_level: $severity}, created_at: $created, fixed_at: $fixed, html_url: $url}'
+    --arg fixed "$fixed" --arg url "$5" \
+    '{tool: {name: "Trivy"}, rule: {id: $id, security_severity_level: $severity}, created_at: $created, html_url: $url,
+      state: (if $fixed == "" then "open" else "fixed" end), fixed_at: (if $fixed == "" then null else $fixed end)}'
 }
 
 test_delivery_usage() {
@@ -167,15 +171,50 @@ test_delivery_groups_fixed_alerts() {
   # Two pages; the same CVE in both, worse in one.
   { alert CVE-1 critical 20 10 u1 | jq -s .; alert CVE-OLD critical 200 95 u0 | jq -s .; } >"$tmp/gh/health/code-scanning-critical.json"
   alert CVE-1 high 30 12 u2 | jq -s . >"$tmp/gh/health/code-scanning-high.json"
-  jq -cn --arg at "$(date -u -d "3 days ago" +%FT%TZ)" '[{created_at: $at, fixed_at: $at, html_url: "u3",
+  jq -cn --arg at "$(date -u -d "3 days ago" +%FT%TZ)" '[{state: "fixed", created_at: $at, fixed_at: $at, html_url: "u3",
     security_advisory: {ghsa_id: "GHSA-1", cve_id: null, severity: "high"}}]' >"$tmp/gh/health/dependabot.json"
 
   run "${delivery[@]}"
   assert_eq "$status" 0 status
-  assert_contains "$(cat "$tmp/gh-calls")" "api --paginate repos/jay-withers/health/code-scanning/alerts?state=fixed&severity=high&per_page=100" "paginated, fixed only"
+  assert_contains "$(cat "$tmp/gh-calls")" "api --paginate repos/jay-withers/health/code-scanning/alerts?severity=high&per_page=100" "paginated, one severity"
   assert_eq "$(shows '"\(.Kind) \(.Summary) \(.Severity) \(.StartedAt[:10]) \(.HappenedAt[:10]) \(.Url)"')" \
     "vuln-fixed CVE-1 critical $(date -u -d "30 days ago" +%F) $(date -u -d "10 days ago" +%F) u1; vuln-fixed GHSA-1 high $(date -u -d "3 days ago" +%F) $(date -u -d "3 days ago" +%F) u3" \
     "one row per CVE, its earliest opening to its latest fix"
+}
+
+# Fixed in one place and still open in another is not fixed.
+test_delivery_leaves_out_a_cve_that_is_still_open() {
+  stub_delivery health
+  mkdir -p "$tmp/gh/health"
+  alert CVE-1 critical 20 10 u1 | jq -s . >"$tmp/gh/health/code-scanning-critical.json"
+  # Open under the other severity: the same CVE all the same.
+  { alert CVE-1 high 5 open u2; alert CVE-2 high 20 10 u3; } | jq -s . >"$tmp/gh/health/code-scanning-high.json"
+  jq -cn --arg at "$(date -u -d "3 days ago" +%FT%TZ)" '[
+    {state: "open", created_at: $at, fixed_at: null, html_url: "u4", security_advisory: {ghsa_id: "GHSA-1", cve_id: "CVE-2", severity: "high"}},
+    {state: "open", created_at: $at, fixed_at: null, html_url: "u5", security_advisory: {ghsa_id: "GHSA-2", cve_id: "CVE-3", severity: "high"}},
+    {state: "fixed", created_at: $at, fixed_at: $at, html_url: "u6", security_advisory: {ghsa_id: "GHSA-2", cve_id: "CVE-3", severity: "high"}}
+  ]' >"$tmp/gh/health/dependabot.json"
+
+  run "${delivery[@]}"
+  assert_eq "$status" 0 status
+  assert_eq "$(shows '"\(.Summary) \(.Url)"')" "CVE-2 u3" "only Trivy's CVE-2: Dependabot's is another tool's"
+}
+
+test_delivery_a_cve_that_came_back_is_a_row_each_time() {
+  stub_delivery health
+  mkdir -p "$tmp/gh/health"
+  {
+    alert CVE-1 high 80 78 u1 # fixed in two days
+    alert CVE-1 high 20 15 u2 # back, fixed in two overlapping parts
+    alert CVE-1 high 17 10 u3
+    alert CVE-1 high 120 100 u0 # a period that ended before the window
+  } | jq -s . >"$tmp/gh/health/code-scanning-high.json"
+
+  run "${delivery[@]}"
+  assert_eq "$status" 0 status
+  assert_eq "$(shows '"\(.StartedAt[:10]) \(.HappenedAt[:10]) \(.Url)"')" \
+    "$(date -u -d "80 days ago" +%F) $(date -u -d "78 days ago" +%F) u1; $(date -u -d "20 days ago" +%F) $(date -u -d "10 days ago" +%F) u3" \
+    "one row per period"
 }
 
 test_delivery_a_disabled_source_is_skipped() {
