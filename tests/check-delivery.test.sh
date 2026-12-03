@@ -188,7 +188,7 @@ test_delivery_leaves_out_a_cve_that_is_still_open() {
   mkdir -p "$tmp/gh/health"
   alert CVE-1 critical 20 10 u1 | jq -s . >"$tmp/gh/health/code-scanning-critical.json"
   # Open under the other severity: the same CVE all the same.
-  { alert CVE-1 high 5 open u2; alert CVE-2 high 20 10 u3; } | jq -s . >"$tmp/gh/health/code-scanning-high.json"
+  { alert CVE-1 high 15 open u2; alert CVE-2 high 20 10 u3; } | jq -s . >"$tmp/gh/health/code-scanning-high.json"
   jq -cn --arg at "$(date -u -d "3 days ago" +%FT%TZ)" '[
     {state: "open", created_at: $at, fixed_at: null, html_url: "u4", security_advisory: {ghsa_id: "GHSA-1", cve_id: "CVE-2", severity: "high"}},
     {state: "open", created_at: $at, fixed_at: null, html_url: "u5", security_advisory: {ghsa_id: "GHSA-2", cve_id: "CVE-3", severity: "high"}},
@@ -215,6 +215,18 @@ test_delivery_a_cve_that_came_back_is_a_row_each_time() {
   assert_eq "$(shows '"\(.StartedAt[:10]) \(.HappenedAt[:10]) \(.Url)"')" \
     "$(date -u -d "80 days ago" +%F) $(date -u -d "78 days ago" +%F) u1; $(date -u -d "20 days ago" +%F) $(date -u -d "10 days ago" +%F) u3" \
     "one row per period"
+}
+
+# The page says a CVE counts "again if it came back": being open again now
+# doesn't undo the time its earlier, finished period took.
+test_delivery_a_cve_open_again_keeps_its_earlier_fix() {
+  stub_delivery health
+  mkdir -p "$tmp/gh/health"
+  { alert CVE-1 high 80 78 u1; alert CVE-1 high 2 open u2; } | jq -s . >"$tmp/gh/health/code-scanning-high.json"
+
+  run "${delivery[@]}"
+  assert_eq "$status" 0 status
+  assert_eq "$(shows '"\(.Summary) \(.Url)"')" "CVE-1 u1" "the period that was fixed"
 }
 
 test_delivery_a_disabled_source_is_skipped() {

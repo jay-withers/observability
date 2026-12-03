@@ -17,8 +17,8 @@
 #     CodeQL) and Dependabot: one `vuln-fixed` row for each period a tool's
 #     CVE or rule was open, from its first alert opening to its last closing.
 #     Alerts open at the same time are one period, and one that came back later
-#     is another. A CVE or rule with an alert still open isn't fixed, so has no
-#     row. An alert GitHub reopened keeps its first opening date and only its
+#     is another. A period with an alert still open isn't fixed, so has no row;
+#     any finished before it keeps its own. An alert GitHub reopened keeps its first opening date and only its
 #     last fix, so that one can't be told from a single long period. A source
 #     that is off for the repo is skipped, as in check-vulnerabilities.sh.
 #
@@ -127,14 +127,15 @@ for r in $repos; do
             | {tool: "dependabot", id: (.security_advisory | .cve_id // .ghsa_id),
                severity: .security_advisory.severity, state, created_at, fixed_at, html_url})]
           | group_by([.tool, .id])
-          | map(select(any(.state == "open") | not)
-                | map(select(.state == "fixed")) | sort_by(.created_at)
+          # A dismissed alert was never fixed, and is not open either.
+          | map(map(select(.state == "open" or .state == "fixed")) | sort_by(.created_at)
                 # Each period is the alerts in it: one joins the last period
-                # if it opened before that one was all fixed.
+                # if it opened before that one was all fixed, which a period
+                # with an open alert never is.
                 | reduce .[] as $alert ([];
-                    if length > 0 and $alert.created_at <= (.[-1] | map(.fixed_at) | max)
+                    if length > 0 and (.[-1] | any(.state == "open") or $alert.created_at <= (map(.fixed_at) | max))
                     then .[-1] += [$alert] else . + [[$alert]] end)
-                | .[] | select((map(.fixed_at) | max) >= $since))
+                | .[] | select((any(.state == "open") | not) and (map(.fixed_at) | max) >= $since))
           | map(max_by(.fixed_at) as $last
                 | {Kind: "vuln-fixed", Summary: $last.id, HappenedAt: $last.fixed_at, Url: $last.html_url,
                    Severity: (if any(.severity == "critical") then "critical" else "high" end),
