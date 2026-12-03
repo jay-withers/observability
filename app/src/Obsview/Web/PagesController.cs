@@ -104,7 +104,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     /// check itself has stopped: said as a problem, not left as an absent
     /// section that reads like nothing running.
     /// </summary>
-    public static readonly IReadOnlyList<string> AlwaysReport = ["session", "cost-feed", "vuln-feed"];
+    public static readonly IReadOnlyList<string> AlwaysReport = ["session", "cost-feed", "vuln-feed", "delivery-feed"];
 
 
     private static string Release() => (System.Environment.GetEnvironmentVariable("IMAGE_TAG") ?? "").Trim();
@@ -126,14 +126,16 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         var errorRows = queries.Ok(got["errors"], "errors");
         var costRows = queries.Ok(got["costs"], "costs");
         var vulnRows = queries.Ok(got["vulns"], "vulnerabilities");
+        var security = vulnRows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(vulnRows), now);
+        var allDeploys = deployRows is null ? null : Apps.ParseDeploys(deployRows);
 
         List<Deploy>? deploys = null;
-        if (deployRows is not null)
+        if (allDeploys is not null)
         {
             var since = Deployments.RangeStart(span, now);
             var slugs = Apps.All.Select(a => a.Slug).ToHashSet(StringComparer.Ordinal);
             // The apps' tiles' sum: a deploy of a repo no longer listed is on no tile.
-            deploys = [.. Apps.ParseDeploys(deployRows).Where(d => d.When >= since && slugs.Contains(d.Repo))];
+            deploys = [.. allDeploys.Where(d => d.When >= since && slugs.Contains(d.Repo))];
         }
 
         int? appProblems = null;
@@ -179,7 +181,8 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
             Costs = costs,
             SloTally = Slo.Tally(SloReports(got, now, Apps.All)),
             SloWindow = Slo.WindowDays,
-            Security = vulnRows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(vulnRows), now),
+            Security = security,
+            Delivery = BuildDelivery(got, allDeploys, security, now),
         };
         return View("Home", model);
     }
@@ -491,6 +494,63 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
             Now = now,
         };
         return View("SecurityRepo", model);
+    }
+
+    [HttpGet("/delivery")]
+    public Task<IActionResult> DeliveryIndex(string? days, CancellationToken cancellationToken) =>
+        DeliveryView("Delivery", "Delivery", days, _ => [], cancellationToken);
+
+    [HttpGet("/delivery/shipped")]
+    public Task<IActionResult> DeliveryShipped(string? days, CancellationToken cancellationToken) =>
+        DeliveryView("DeliveryShipped", "Shipped", days, v => [("shipped", v.Shipped?.Charts)], cancellationToken);
+
+    [HttpGet("/delivery/fixes")]
+    public Task<IActionResult> DeliveryFixes(string? days, CancellationToken cancellationToken) =>
+        DeliveryView("DeliveryFixes", "Time to fix", days, v => [("deploys", v.Deploys?.Charts), ("vulns", v.Fixed?.Charts)], cancellationToken);
+
+    /// <summary>
+    /// A Delivery page, with the chart groups it draws. Every query is
+    /// optional and the windows are fixed, so the range only carries through
+    /// the links.
+    /// </summary>
+    private async Task<IActionResult> DeliveryView(
+        string view,
+        string name,
+        string? days,
+        Func<DeliveryView, IEnumerable<(string Group, object? Charts)>> charts,
+        CancellationToken cancellationToken)
+    {
+        var span = Queries.Range(days);
+        var now = clock.GetUtcNow();
+        var got = await queries.GatherAsync(queries.DeliveryQueries(span), cancellationToken).ConfigureAwait(false);
+        var deployRows = queries.Ok(got["deploys"], "deploys");
+        var vulnRows = queries.Ok(got["vulns"], "vulnerabilities");
+        var delivery = BuildDelivery(
+            got,
+            deployRows is null ? null : Apps.ParseDeploys(deployRows),
+            vulnRows is null ? null : Vulnerabilities.Build(Vulnerabilities.Parse(vulnRows), now),
+            now);
+        var groups = charts(delivery).Where(g => g.Charts is not null).ToDictionary(g => g.Group, g => g.Charts!, StringComparer.Ordinal);
+        return View(view, new DeliveryPage
+        {
+            Page = "delivery",
+            Name = name,
+            Days = span,
+            ShowRange = false,
+            Demo = settings.UseDemo,
+            Environment = settings.Environment,
+            Release = Release(),
+            AppSlugs = Slugs,
+            View = delivery,
+            Now = now,
+            PayloadJson = groups.Count > 0 ? Serialize(Payload(groups, now, span)) : null,
+        });
+    }
+
+    private DeliveryView BuildDelivery(Dictionary<string, Result> got, List<Deploy>? deploys, SecurityView? security, DateTimeOffset now)
+    {
+        var rows = queries.Ok(got["delivery"], "delivery");
+        return Delivery.Build(rows is null ? null : Delivery.Parse(rows), deploys, security, now);
     }
 
     /// <summary>A GitHub repository name; anything else is no repo of ours.</summary>

@@ -1,0 +1,35 @@
+@model DeliveryPage
+@{ var days = Model.Days; var v = Model.View; }
+<h1>Delivery</h1>
+<p class="lede">What the repositories ship, and how long problems take to fix. Open a tile for its page.</p>
+@await Html.PartialAsync("_DeliveryFeed", Model)
+
+<div class="nav-tiles pair">
+  <a class="card nav-tile" href="/delivery/shipped?days=@days">
+    <div class="head"><span class="title">Shipped</span><span class="go" aria-hidden="true">›</span></div>
+    @if (v.Shipped is not { } s)
+    {
+    <div class="value small">No data</div>
+    <div class="meta foot">Features and fixes per week, by repository</div>
+    }
+    else
+    {
+    <div class="value">@(s.Features + s.Fixes)</div>
+    <div class="label">@s.Features feature@(Fmt.S(s.Features)) and @s.Fixes fix@(s.Fixes == 1 ? "" : "es") in @Delivery.Weeks weeks</div>
+    <div class="meta foot">@s.Renovate Renovate update@(Fmt.S(s.Renovate)) · @s.Waiting still to go out</div>
+    }
+  </a>
+
+  <a class="card nav-tile" href="/delivery/fixes?days=@days">
+    <div class="head"><span class="title">Time to fix</span><span class="go" aria-hidden="true">›</span></div>
+    @if (v.Deploys is { Open.Count: > 0 } broken)
+    {
+    <div><span class="badge st-failed">@broken.Open.Count failed deploy@(Fmt.S(broken.Open.Count)) still open</span></div>
+    }
+    <ul class="slis">
+      <li><span class="name">Failed deploy, typically</span><span class="fig">@(v.Deploys is not { } d ? "no data" : d.Typical is { } dt ? Delivery.FormatLength(dt) : "none failed")</span></li>
+      <li><span class="name">Vulnerability, typically</span><span class="fig">@(v.Fixed is not { } f ? "no data" : f.Typical is { } ft ? Delivery.FormatLength(ft) : "none fixed")</span></li>
+    </ul>
+    <div class="meta foot">@(v.Open is { } o ? $"{o.Actionable.Count} critical or high to act on now" : "Open vulnerabilities: no data")</div>
+  </a>
+</div>

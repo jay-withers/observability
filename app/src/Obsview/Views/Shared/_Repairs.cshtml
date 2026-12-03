@@ -1,0 +1,38 @@
+@model RepairsPanel
+@* A set of repairs' figures and spread, then what is still open. *@
+@{ var v = Model.View; }
+<section class="tiles four" aria-label="@Model.Title figures">
+  <div class="card tile"><div class="label">Typical</div><div class="value">@(v.Typical is { } typical ? Delivery.FormatLength(typical) : "–")</div><div class="delta">the median</div></div>
+  <div class="card tile"><div class="label">Longest</div><div class="value">@(v.Longest is { } longest ? Delivery.FormatLength(longest.Length(Model.Now)) : "–")</div>@if (v.Longest is { } l) {<div class="delta">@l.Label @l.Detail</div>}</div>
+  <div class="card tile"><div class="label">Fixed</div><div class="value">@v.Fixed.Count</div><div class="delta">in @Delivery.FixDays days</div></div>
+  <div class="card tile"><div class="label">Still open</div><div class="value">@(Model.Open?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–")</div><div class="delta">@(Model.Open is null ? "no data" : Model.OpenNote)</div></div>
+</section>
+@if (v.Fixed.Count > 0)
+{
+<div class="card" style="margin-top:10px">
+  <h2>How long they took</h2>
+  <div class="chart short" data-group="@Model.Group" data-chart="lead" role="img" aria-label="@Model.Title fixed, by how long each took"></div>
+</div>
+}
+@if (Model.Open is { Count: > 0 } open)
+{
+<div class="card" style="margin-top:10px">
+  <h2>Still open</h2>
+  <ol class="recent">
+    @foreach (var r in open)
+    {
+    <li>
+      @if (Vulnerabilities.SafeLink(r.Url) is { } url)
+      {
+      <a href="@url" rel="noopener" target="_blank"><div class="what wraps">@r.Label <small>@r.Detail</small></div></a>
+      }
+      else
+      {
+      <div class="what wraps">@r.Label <small>@r.Detail</small></div>
+      }
+      <div class="when" title="@Times.IsoStamp(r.Start)">@Delivery.FormatLength(r.Length(Model.Now))</div>
+    </li>
+    }
+  </ol>
+</div>
+}

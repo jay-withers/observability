@@ -1,0 +1,22 @@
+@model DeliveryPage
+@* What is wrong with the delivery feed, if anything: said above the figures it feeds. *@
+@{ var feed = Model.View.Feed; }
+@if (feed is null)
+{
+<p class="banner"><strong>Unavailable.</strong> Couldn't read the delivery feed just now; the rest of the page is current.</p>
+}
+else
+{
+@if (feed.Unfinished is { } partial)
+{
+<p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish. Its <code>delivery-feed</code> check on <a href="/platform?days=@Model.Days">Platform</a> says why.</p>
+}
+@if (feed.Read is null)
+{
+<p class="banner"><strong>No data.</strong> No complete run of the delivery feed in the last @((int)Delivery.Window.TotalDays) days. Its <code>delivery-feed</code> check on <a href="/platform?days=@Model.Days">Platform</a> says whether it ran.</p>
+}
+else if (feed.Stale)
+{
+<p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>delivery-feed</code> check on <a href="/platform?days=@Model.Days">Platform</a> says why.</p>
+}
+}

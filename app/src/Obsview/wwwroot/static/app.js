@@ -302,6 +302,26 @@
         }],
       });
     },
+
+    // Features and fixes per week, stacked: a fixed colour each.
+    shipped: function () {
+      var s = charts.shipped;
+      var gap = token("--surface");
+      return merge(base(), {
+        grid: { left: 28, right: 8, top: 8, bottom: 24 },
+        tooltip: merge(base().tooltip, { trigger: "axis", axisPointer: { type: "shadow" } }),
+        xAxis: merge(axisStyle(), { type: "category", data: s.weeks.map(shortDate), splitLine: { show: false } }),
+        yAxis: merge(axisStyle(), { type: "value", minInterval: 1 }),
+        series: [["Features", s.features, "--series-1"], ["Fixes", s.fixes, "--series-2"]].map(function (x) {
+          return {
+            name: x[0], type: "bar", stack: "all", barMaxWidth: 24, data: x[1],
+            itemStyle: { color: token(x[2]), borderColor: gap, borderWidth: 1 },
+            emphasis: { focus: "series" },
+          };
+        }),
+      });
+    },
+
     lead: function () {
       return merge(base(), {
         grid: { left: 28, right: 8, top: 8, bottom: 24 },
@@ -309,7 +329,7 @@
         xAxis: merge(axisStyle(), { type: "category", data: charts.lead.labels, splitLine: { show: false } }),
         yAxis: merge(axisStyle(), { type: "value", minInterval: 1 }),
         series: [{
-          name: "Deploys", type: "bar", data: charts.lead.counts, barMaxWidth: 36,
+          name: charts.lead.name, type: "bar", data: charts.lead.counts, barMaxWidth: 36,
           itemStyle: { color: token("--series-1"), borderRadius: [4, 4, 0, 0] },
         }],
       });

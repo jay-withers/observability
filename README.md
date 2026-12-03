@@ -3,9 +3,9 @@
 Dashboards over the shared Log Analytics workspace, for every app on the
 [shared Container Apps environment](https://github.com/jay-withers/azure-container-apps):
 did the last deploy work, is the app healthy, are its jobs running, what
-is it costing, and what is it vulnerable to.
+is it costing, what is it vulnerable to, and what has shipped.
 
-Four dashboards so far:
+Five dashboards so far:
 
 - **Deployments** (phase 1 of the observability plan), from the
   `Deployments_CL` table that
@@ -23,8 +23,9 @@ Four dashboards so far:
   every repository's open code scanning (Trivy, CodeQL) and Dependabot
   alerts, the checkov checks it skips, and each app's latest ZAP scan. See
   [Security](#security).
-
-Later phases add app health and delivery.
+- **Delivery**, from `Delivery_CL` and `Deployments_CL`: the features and
+  fixes each repository shipped, and how long failed deploys and serious
+  vulnerabilities took to fix. See [Delivery](#delivery).
 
 ## obsview: the replacement for Grafana
 
@@ -101,7 +102,7 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   the job, so a deliberately deleted one doesn't alert. A log alert can look back only two days, too short
   for a weekly job, which is why this isn't an Azure Monitor rule. It also
   records a `check:` heartbeat for each daily check that writes `OpsEvents_CL`
-  (each root's drift, cost-feed, vuln-feed, expiry, session), `overdue` after 36 hours
+  (each root's drift, cost-feed, vuln-feed, delivery-feed, expiry, session), `overdue` after 36 hours
   without a row, so a run that dies before it can post isn't silent. A drift
   root whose repo is renamed, archived or deleted (health's old
   `gym-log/terraform`) reads `removed` instead: `gh repo list` gives the live
@@ -132,6 +133,12 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   `Vulnerabilities_CL` (in chunks under the ingestion API's 1 MB limit). It
   records a `vuln-feed` row in `OpsEvents_CL` like the cost feed, and
   `make vulns` prints the rows locally with your own `gh` token.
+- **What shipped is read here, daily.** `schedule-delivery.yml` runs
+  `scripts/check-delivery.sh` with the same GitHub App token and posts the
+  last 90 days to `Delivery_CL`: every repository's features, fixes and
+  Renovate updates, each with the release holding it, and the critical and
+  high vulnerabilities it fixed. It records a `delivery-feed` row, and
+  `make delivery` prints the rows locally.
 - **Alerting is not here.** It stays in Azure Monitor (azure-container-apps),
   so nothing depends on the app being awake.
 
@@ -169,7 +176,8 @@ In order, once:
    Re-run the failed deploy from step 2 (or `make deploy IMAGE_TAG=<release>`)
    to replace the placeholder with obsview.
 6. **`make url`**, and sign in with `make passcode`.
-7. **The security feed's GitHub App**, for `schedule-vulnerabilities`:
+7. **The security feed's GitHub App**, for `schedule-vulnerabilities` and
+   `schedule-delivery`:
    - Create a GitHub App named `jay-withers-security-feed` (Settings →
      Developer settings → GitHub Apps → New), with no webhook and these
      repository permissions, all **read-only**: Metadata, Contents, Code
@@ -180,7 +188,8 @@ In order, once:
      the variable `SECURITY_FEED_APP_ID` (the app's ID) and the secret
      `SECURITY_FEED_APP_KEY` (the whole `.pem`).
    - Run `schedule-vulnerabilities` from the Actions tab once; `/security`
-     fills from its rows. The `Vulnerabilities_CL` table comes from
+     fills from its rows. Then `schedule-delivery`, for `/delivery`. The
+     `Vulnerabilities_CL` and `Delivery_CL` tables come from
      azure-container-apps, which must be applied first.
 
 ## The custom domain
@@ -230,6 +239,7 @@ make expiry           # the TLS expiry rows schedule-expiry would record
 make sessions         # the session-resource rows schedule-session-resources would record
 make costs            # the Costs_CL rows schedule-costs would record
 make vulns            # the Vulnerabilities_CL rows schedule-vulnerabilities would record
+make delivery         # the Delivery_CL rows schedule-delivery would record
 ```
 
 ## CI/CD
@@ -249,7 +259,7 @@ SHA, apart from the scheduled checks, which run this repo's scripts.
 - **cd-terraform**: plans dev on merge and opens a `terraform-pending` issue;
   run it by hand to apply.
 - **schedule-expiry**, **schedule-heartbeats**, **schedule-session-resources**,
-  **schedule-costs** and **schedule-vulnerabilities**: the nightly and daily checks described in
+  **schedule-costs**, **schedule-vulnerabilities** and **schedule-delivery**: the nightly and daily checks described in
   [How it fits together](#how-it-fits-together). Each can also be run by hand.
 - **schedule-drift**: a nightly plan of dev, recorded in `OpsEvents_CL`.
 - **manual-terraform-unlock**: releases a stuck state lock.
@@ -264,10 +274,11 @@ Razor view under `app/src/Obsview/Views/`; the charts are drawn by
 it on demo data.
 
 The home page, `/`, is a tile for each of the pages, **Apps**, **SLOs**,
-**Platform**, **Overall** and **Security**, with its headline: the apps'
+**Platform**, **Overall**, **Security** and **Delivery**, with its headline: the apps'
 deploys, problems and errors, how many apps are within their error budgets,
 the platform's problems now and errors, the month's spend against the
-budget, and the critical and high findings there is something to do about.
+budget, the critical and high findings there is something to do about, and
+the features and fixes shipped.
 `/apps` has a tile per app and,
 under them, every app's deploys together (deploys are all apps': only
 container-apps-deploy records them). Each app has its own page,
@@ -348,6 +359,27 @@ through posting is passed over, and the page says it didn't finish; past 36
 hours the page says the feed is stale, and its `vuln-feed` check on Platform
 says why. The ZAP tiles read only security-testing's own ZAP jobs' log lines. The setup is step 7 of
 [First-time setup](#first-time-setup).
+
+## Delivery
+
+`/delivery` is two tiles, each opening its own page. Both cover fixed
+windows, so there is no range to pick.
+
+- **Shipped** (`/delivery/shipped`): features and fixes per week for 12 weeks,
+  then each repository's, with a link to each PR. Renovate's updates are only
+  counted. An app's change ships with the first successful deploy at or above
+  its release, and reads *not live yet* until then. A change that touches
+  nothing in the app's image (a CI, docs or Terraform fix) may never be
+  deployed, so it ships on release, as every other repository's changes do.
+- **Time to fix** (`/delivery/fixes`): the typical and longest times over 90
+  days, and what is still open. A failed deploy runs from the first failed or
+  rolled-back one to the app's next good one; a vulnerability from its alert
+  opening to its fix, critical and high only.
+
+Bug fixes aren't timed, as nothing records when a bug was found.
+Vulnerability times include waiting for an upstream fix, and past bulk
+clean-ups skew the early figures. Failed builds and Terraform runs aren't
+included.
 
 ## Costs
 

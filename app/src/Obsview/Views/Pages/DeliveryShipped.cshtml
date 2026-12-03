@@ -1,0 +1,99 @@
+@model DeliveryPage
+@{ var days = Model.Days; var v = Model.View; }
+@functions {
+    /// <summary>The changes a repo's card shows before the rest fold away.</summary>
+    private const int Newest = 5;
+
+    private static Microsoft.AspNetCore.Html.IHtmlContent Change(Change c, DateTimeOffset now)
+    {
+        var html = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
+        var link = Vulnerabilities.SafeLink(c.Row.Url);
+        html.AppendHtml("<li>");
+        if (link is not null)
+        {
+            html.AppendHtml("<a href=\"");
+            html.Append(link);
+            html.AppendHtml("\" rel=\"noopener\" target=\"_blank\">");
+        }
+
+        html.AppendHtml("<div class=\"what wraps\">");
+        html.Append(c.Row.Summary);
+        html.AppendHtml(link is null ? "</div>" : "</div></a>");
+        html.AppendHtml("<div class=\"when\">");
+        html.Append(Deployments.FormatAgo(c.Shipped ?? c.Row.HappenedAt, now));
+        html.AppendHtml("</div><div class=\"how\">");
+        html.Append(c.Row.Kind == "feat" ? "Feature" : "Fix");
+        // A released change with no version changes nothing in its app's image.
+        html.Append(c.Row.Version.Length > 0 ? $" · {c.Row.Version}" : c.Shipped is not null ? " · no deploy needed" : "");
+        html.AppendHtml("</div>");
+        if (c.Waiting.Length > 0)
+        {
+            html.AppendHtml("<div><span class=\"badge st-pending\">");
+            html.Append(c.Waiting);
+            html.AppendHtml("</span></div>");
+        }
+
+        html.AppendHtml("</li>");
+        return html;
+    }
+}
+<p class="crumb"><a href="/delivery?days=@days">Delivery</a> ›</p>
+<h1>Shipped</h1>
+<p class="lede">Features and fixes over the last @Delivery.Weeks weeks. An app's change ships when a successful deploy includes it, or on release when it changes nothing in the app's image; any other repository's ships on release.</p>
+@await Html.PartialAsync("_DeliveryFeed", Model)
+@if (v.Shipped is { } s)
+{
+@if (!v.DeploysRead)
+{
+<p class="banner"><strong>Deploys unavailable.</strong> Couldn't read the deploys just now, so every change is dated by its release, live or not.</p>
+}
+<section class="tiles four" aria-label="Headline figures">
+  <div class="card tile"><div class="label">Features</div><div class="value">@s.Features</div></div>
+  <div class="card tile"><div class="label">Fixes</div><div class="value">@s.Fixes</div></div>
+  <div class="card tile"><div class="label">Still to go out</div><div class="value">@s.Waiting</div><div class="delta">merged, not live or released</div></div>
+  <div class="card tile"><div class="label">Renovate updates</div><div class="value">@s.Renovate</div><div class="delta">not in the chart or lists</div></div>
+</section>
+
+<div class="card" style="margin-top:10px">
+  <h2>Shipped per week</h2>
+  <p class="sub">Weeks start on Monday; the last is this one so far</p>
+  <ul class="legend">
+    <li><span class="swatch area-1"></span>Features</li>
+    <li><span class="swatch area-2"></span>Fixes</li>
+  </ul>
+  <div class="chart" data-group="shipped" data-chart="shipped" role="img" aria-label="Features and fixes shipped per week"></div>
+</div>
+
+<h2 class="section-title">By repository</h2>
+@if (s.Repos.Count == 0)
+{
+<div class="card"><p class="empty">No features or fixes in the last @Delivery.Weeks weeks.</p></div>
+}
+<div class="grid halves">
+  @foreach (var r in s.Repos)
+  {
+  <div class="card">
+    <h2>@r.Title</h2>
+    <p class="sub">@r.Count("feat") feature@(Fmt.S(r.Count("feat"))) · @r.Count("fix") fix@(r.Count("fix") == 1 ? "" : "es")@if (r.Waiting > 0) {<text> · @r.Waiting still to go out</text>} · @r.Renovate Renovate update@(Fmt.S(r.Renovate))</p>
+    <ol class="recent">
+      @foreach (var c in r.Changes.Take(Newest))
+      {
+      @Change(c, Model.Now)
+      }
+    </ol>
+    @if (r.Changes.Count > Newest)
+    {
+    <details class="rows">
+      <summary>@(r.Changes.Count - Newest) more</summary>
+      <ol class="recent">
+        @foreach (var c in r.Changes.Skip(Newest))
+        {
+        @Change(c, Model.Now)
+        }
+      </ol>
+    </details>
+    }
+  </div>
+  }
+</div>
+}

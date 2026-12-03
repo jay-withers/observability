@@ -89,7 +89,8 @@ header.top {
    negative margin pulls it back towards the name from the bar's 16px gap. */
 .bar > .version { font-weight: 500; font-size: 12px; color: var(--ink-2); margin-left: -8px; }
 .brand .env { font-weight: 500; font-size: 12px; color: var(--ink-2); border: 1px solid var(--ring); border-radius: 999px; padding: 1px 8px; }
-nav.tabs { display: flex; gap: 4px; }
+/* Six tabs are wider than a phone, so they wrap rather than widen the page. */
+nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 nav.tabs a, nav.tabs span {
   text-decoration: none; padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--ink-2);
 }
@@ -162,6 +163,8 @@ ol.recent { list-style: none; margin: 0; padding: 0; }
 ol.recent li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--grid); }
 ol.recent li:first-child { border-top: 0; }
 ol.recent .what { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A change's title is the point of its row, so it wraps rather than being cut. */
+ol.recent .what.wraps { white-space: normal; overflow-wrap: anywhere; }
 ol.recent .what small { font-weight: 400; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 ol.recent .when { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
 ol.recent .how { font-size: 13px; color: var(--ink-2); }
@@ -274,10 +277,10 @@ code.sample { font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* --- page tiles: home's one per page, /apps' one per app ------------------- */
 .nav-tiles { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-/* Home's five: two a row, then three, then one row. */
+/* Home's six: two a row, then three. */
 @media (min-width: 720px) { .nav-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .nav-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .nav-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .nav-tiles.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .nav-tile .value small.of { font-size: 15px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
 /* Two apps a row once a tile's meta line fits; one on a narrow phone. */
 @media (min-width: 480px) { .nav-tiles.apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

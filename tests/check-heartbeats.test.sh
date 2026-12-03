@@ -155,6 +155,6 @@ test_heartbeats_covers_every_daily_check() {
   local checks
   checks="$(jq -r .query "$tmp/body" | sed -n '/^let checks/,/^union/p')"
   assert_contains "$checks" \
-    'where Kind in ("drift", "cost-feed", "vuln-feed", "expiry", "session")' "daily checks"
+    'where Kind in ("drift", "cost-feed", "vuln-feed", "delivery-feed", "expiry", "session")' "daily checks"
   assert_contains "$checks" 'now() - lastrow > 36h, "overdue"' "overdue after 36h"
 }
