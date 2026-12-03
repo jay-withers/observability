@@ -261,6 +261,16 @@ test_delivery_a_failed_clone_fails_the_run_without_the_token() {
   [[ "$err" != *"$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)"* ]] || fail "the encoded token was printed"
 }
 
+# Git's background maintenance, started by a fetch in the clone, was still
+# writing there when the first live run deleted it, which failed the run.
+test_delivery_no_background_maintenance_in_the_clone() {
+  stub_delivery health
+  commit health 3 "feat: one (#1)"
+  run "${delivery[@]}"
+  assert_eq "$status" 0 status
+  assert_contains "$(cat "$tmp/clone-args")" "--config maintenance.auto=false" "clone arguments"
+}
+
 test_delivery_rows_are_the_tables_columns_and_end_with_a_sentinel() {
   stub_delivery health workflows
   commit health 3 "feat: one (#1)"
