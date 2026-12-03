@@ -429,3 +429,22 @@ test_vulns_a_repo_with_more_than_128kb_of_alerts() {
   assert_eq "$(rfield '[.[] | select(.Tool == "trivy")] | length')" 800 "every code scanning alert"
   assert_eq "$(rfield '[.[] | select(.Tool == "checkov")] | length')" 1500 "every skip"
 }
+
+# The summary counts what obsview's Security page does: a Trivy CVE with no
+# fixed version is waiting upstream; a Trivy secret, which has no fixed version
+# either, and every other tool's finding are to act on.
+test_vulns_summary_splits_waiting_upstream() {
+  local rows
+  rows="$(jq -cn '
+    def r: {Repo: "health", Tool: "trivy", State: "open", Severity: "critical", CveId: "CVE-2026-1", Fixable: false} + .;
+    [({} | r), ({Severity: "medium"} | r),
+     ({Fixable: true} | r),
+     ({CveId: ""} | r),
+     ({Tool: "codeql", CveId: "", Severity: "high"} | r),
+     ({Tool: "dependabot", Severity: "high"} | r),
+     ({Tool: "checkov", State: "accepted", Severity: "waived", CveId: ""} | r),
+     ({Repo: "toolchain", Tool: "unscanned", Severity: "", CveId: ""} | r),
+     ({Repo: "", Tool: "run-complete", State: "", Severity: "", CveId: ""} | r)]')"
+  assert_eq "$(jq -rf "$ROOT/scripts/vulnerabilities-summary.jq" <<<"$rows")" \
+    "2 repo(s): 2 critical and 2 high to act on; 2 more waiting upstream; 1 waiver(s); 1 unscanned" summary
+}

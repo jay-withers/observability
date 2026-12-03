@@ -231,5 +231,5 @@ jq -cn --arg time "$time" --arg run "$run_url" '[{TimeGenerated: $time, Repo: ""
 
 # Printed only once every repo is read: a failed run prints nothing to post.
 rows="$(jq -cs 'add // []' "$work/rows.jsonl")"
-jq -r 'map(select(.Repo != "")) | "\(map(.Repo) | unique | length) repo(s): \(map(select(.State == "open" and .Severity == "critical")) | length) critical, \(map(select(.State == "open" and .Severity == "high")) | length) high open; \(map(select(.State == "accepted")) | length) waiver(s); \(map(select(.Tool == "unscanned")) | length) unscanned"' <<<"$rows" >&2
+jq -rf "$(dirname "${BASH_SOURCE[0]}")/vulnerabilities-summary.jq" <<<"$rows" >&2
 printf '%s\n' "$rows"
