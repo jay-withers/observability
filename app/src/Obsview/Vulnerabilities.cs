@@ -44,43 +44,77 @@ public sealed record Finding(
     public string? Link => Vulnerabilities.SafeLink(AlertUrl);
 
     public bool NoReason => Accepted && Summary is "" or Vulnerabilities.NoReason;
+
+    /// <summary>
+    /// A Trivy CVE with no fixed version published upstream: nothing to do
+    /// but wait for one, so it is shown as background, never as the
+    /// headline. It must name a CVE or advisory: Trivy's secret and
+    /// misconfiguration findings have no fixed version either, and a key
+    /// baked into an image is to act on. Every other open finding (a Trivy
+    /// CVE with a fix, any CodeQL, Dependabot or other tool's alert) is
+    /// actionable.
+    /// </summary>
+    public bool WaitingUpstream => Tool == "trivy" && CveId.Length > 0 && !Fixable && !Accepted;
 }
 
 /// <summary>
 /// One repo's findings from the latest run: open ones worst first, and its
-/// waivers apart. <paramref name="Unscanned"/>: code scanning and Dependabot
-/// are both off, so no findings means nothing was looked at, not clean.
+/// waivers apart. The open ones split into <see cref="Actionable"/> and
+/// <see cref="Waiting"/> (upstream, <see cref="Finding.WaitingUpstream"/>);
+/// the tile, badge and order go by the actionable ones. <paramref name="Unscanned"/>:
+/// code scanning and Dependabot are both off, so no findings means nothing
+/// was looked at, not clean.
 /// </summary>
 public sealed record RepoSecurity(
     string Repo,
     string Title,
     IReadOnlyList<Finding> Open,
     IReadOnlyList<Finding> Waivers,
-    IReadOnlyDictionary<string, int> BySeverity,
     IReadOnlyDictionary<string, int> ByTool,
     bool Unscanned = false)
 {
-    public int Count(string severity) => BySeverity.GetValueOrDefault(severity);
+    /// <summary>
+    /// The open findings someone can act on now, worst first. Computed from
+    /// <see cref="Open"/> on each read, so a <c>with</c> copy and record
+    /// equality follow it: a repo's findings are a few thousand at most.
+    /// </summary>
+    public IReadOnlyList<Finding> Actionable => [.. Open.Where(f => !f.WaitingUpstream)];
+
+    /// <summary>The open findings waiting on an upstream fix, worst first, computed as <see cref="Actionable"/> is.</summary>
+    public IReadOnlyList<Finding> Waiting => [.. Open.Where(f => f.WaitingUpstream)];
+
+    public int ActionableCount(string severity) => Actionable.Count(f => f.Severity == severity);
+
+    public int WaitingCount(string severity) => Waiting.Count(f => f.Severity == severity);
 
     public int Fixable => Open.Count(f => f.Fixable);
 
     public int Unreasoned => Waivers.Count(w => w.NoReason);
 
-    /// <summary>The worst open severity, else <c>unscanned</c> or <c>clean</c>. Waivers never raise it.</summary>
-    public string Worst => Open.Count > 0
-        ? Open[0].Severity is { Length: > 0 } s ? s : "unknown"
-        : Unscanned ? Vulnerabilities.Unscanned : Vulnerabilities.Clean;
+    /// <summary>
+    /// The worst actionable severity, else <c>unscanned</c>, <c>waiting</c>
+    /// (only upstream findings) or <c>clean</c>, in <see cref="Order"/>'s
+    /// precedence. Waivers never raise it.
+    /// </summary>
+    public string Worst => Actionable.Count > 0
+        ? Actionable[0].Severity is { Length: > 0 } s ? s : "unknown"
+        : Unscanned ? Vulnerabilities.Unscanned
+        : Waiting.Count > 0 ? Vulnerabilities.Waiting : Vulnerabilities.Clean;
 
-    /// <summary>What the badge says: the worst severity, "not scanned" or "clean".</summary>
+    /// <summary>What the badge says: the worst actionable severity, "waiting upstream", "not scanned" or "clean".</summary>
     public string Label => Worst switch
     {
         Vulnerabilities.Clean => "clean",
         Vulnerabilities.Unscanned => "not scanned",
+        Vulnerabilities.Waiting => "waiting upstream",
         var w => $"worst {w}",
     };
 
-    /// <summary>Sorts repos: any open finding above not scanned, which is above clean.</summary>
-    internal int Order => Open.Count > 0 ? Open[0].Rank + 2 : Unscanned ? 1 : 0;
+    /// <summary>
+    /// Sorts repos: any actionable finding above not scanned (something to
+    /// switch on), which is above only waiting upstream, which is above clean.
+    /// </summary>
+    internal int Order => Actionable.Count > 0 ? Actionable[0].Rank + 3 : Unscanned ? 2 : Waiting.Count > 0 ? 1 : 0;
 }
 
 /// <summary>
@@ -90,9 +124,17 @@ public sealed record RepoSecurity(
 /// </summary>
 public sealed record SecurityView(IReadOnlyList<RepoSecurity> Repos, DateTimeOffset? Read, string RunUrl, bool Stale, DateTimeOffset? Unfinished = null)
 {
-    public int Critical => Repos.Sum(r => r.Count("critical"));
+    /// <summary>Actionable critical findings: those waiting upstream are <see cref="WaitingCritical"/>.</summary>
+    public int Critical => Repos.Sum(r => r.ActionableCount("critical"));
 
-    public int High => Repos.Sum(r => r.Count("high"));
+    /// <summary>Actionable high findings: those waiting upstream are <see cref="WaitingHigh"/>.</summary>
+    public int High => Repos.Sum(r => r.ActionableCount("high"));
+
+    public int WaitingCritical => Repos.Sum(r => r.WaitingCount("critical"));
+
+    public int WaitingHigh => Repos.Sum(r => r.WaitingCount("high"));
+
+    public int Waiting => Repos.Sum(r => r.Waiting.Count);
 
     public int Fixable => Repos.Sum(r => r.Fixable);
 
@@ -154,6 +196,9 @@ public static class Vulnerabilities
     public const string Clean = "clean";
 
     public const string Unscanned = "unscanned";
+
+    /// <summary>A repo whose open findings are all waiting on an upstream fix.</summary>
+    public const string Waiting = "waiting";
 
     public const string RunComplete = "run-complete";
 
@@ -226,6 +271,13 @@ public static class Vulnerabilities
         return i < 0 ? 0 : Severities.Count - 1 - i;
     }
 
+    /// <summary>
+    /// The non-zero parts of a critical and high split ("1 critical", "4
+    /// high"), so a count waiting upstream never reads "0 critical and 0 high".
+    /// </summary>
+    public static IReadOnlyList<string> CriticalHigh(int critical, int high) =>
+        [.. new[] { (critical, "critical"), (high, "high") }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1} {p.Item2}")];
+
     /// <summary>A run's time as the pages write it: "2026-12-02 04:41 UTC".</summary>
     public static string Stamp(DateTimeOffset when) =>
         when.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
@@ -256,6 +308,7 @@ public static class Vulnerabilities
         "low" => "sev-low",
         Clean => "sev-clean",
         Unscanned => "sev-unscanned",
+        Waiting => "sev-waiting",
         "waived" => "sev-waived",
         _ => "sev-note",
     };
@@ -334,9 +387,12 @@ public static class Vulnerabilities
             .GroupBy(f => f.Repo, StringComparer.Ordinal)
             .Select(g => BuildRepo(g.Key, g))
             .OrderByDescending(r => r.Order)
-            .ThenByDescending(r => r.Count("critical"))
-            .ThenByDescending(r => r.Count("high"))
-            .ThenByDescending(r => r.Open.Count)
+            .ThenByDescending(r => r.ActionableCount("critical"))
+            .ThenByDescending(r => r.ActionableCount("high"))
+            .ThenByDescending(r => r.Actionable.Count)
+            .ThenByDescending(r => r.WaitingCount("critical"))
+            .ThenByDescending(r => r.WaitingCount("high"))
+            .ThenByDescending(r => r.Waiting.Count)
             .ThenBy(r => r.Repo, StringComparer.Ordinal)
             .ToList();
         return new SecurityView(
@@ -363,9 +419,8 @@ public static class Vulnerabilities
             .OrderBy(f => f.Location, StringComparer.Ordinal)
             .ThenBy(f => f.RuleId, StringComparer.Ordinal)
             .ToList();
-        var bySeverity = open.GroupBy(f => f.Severity, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         var byTool = open.GroupBy(f => f.Tool, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        return new RepoSecurity(repo, Apps.Find(repo) is { } app && app.Slug == repo ? app.Title : repo, open, waivers, bySeverity, byTool, all.Any(f => f.Unscanned));
+        return new RepoSecurity(repo, Apps.Find(repo) is { } app && app.Slug == repo ? app.Title : repo, open, waivers, byTool, all.Any(f => f.Unscanned));
     }
 
     /// <summary>

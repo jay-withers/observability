@@ -272,7 +272,13 @@ and workspace resolved by name, never by remote state.
   after 36 hours; a newer run with no closing row shows a "didn't finish"
   banner. With no complete run at all, every Security surface says there is
   no feed data, never anything that reads as clean. Waivers
-  (`State == "accepted"`) are listed apart and never counted as open. ZAP
+  (`State == "accepted"`) are listed apart and never counted as open. An
+  open Trivy row with a `CveId` and `Fixable` false is *waiting upstream*
+  (`Finding.WaitingUpstream`): no fixed version is published upstream, so it is
+  shown beneath, in a neutral colour, and never sets a repo's badge, its
+  headline count, the summary's or home tile's critical and high, or (beyond
+  a tiebreak) its order. Every other open finding is actionable
+  (`RepoSecurity.Actionable`). ZAP
   tiles are the latest passive scan per target, from security-testing's own
   ZAP jobs only (`Vulnerabilities.ScanJobs`, by `ContainerJobName_s`, in the
   KQL and again in C#): any app could print a line that looks like one.

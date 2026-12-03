@@ -299,6 +299,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
     /// repo since archived; today's, which is the one shown; and one an hour
     /// ago that died part-way through posting (no closing row), which the
     /// page says didn't finish. A critical fixable Trivy CVE in an image,
+    /// Trivy CVEs with no fix yet (one repo has nothing else: nothing to act on),
     /// Dependabot highs, a CodeQL note, checkov waivers (one with no reason),
     /// clean repos and one with code scanning and Dependabot both off.
     /// </summary>
@@ -342,6 +343,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             true,
             ("dev-containers", "trivy", "critical", "open", "CVE-2026-31337", "CVE-2026-31337", "libssl3", true, "ghcr.io/jay-withers/dev-containers/python-app: libssl3", "openssl: heap overflow in X.509 parsing", $"{gh}/dev-containers/security/code-scanning/41"),
             ("dev-containers", "trivy", "medium", "open", "CVE-2026-2200", "CVE-2026-2200", "zlib1g", false, "ghcr.io/jay-withers/dev-containers/python-app: zlib1g", "zlib: out-of-bounds read", $"{gh}/dev-containers/security/code-scanning/42"),
+            ("security-testing", "trivy", "high", "open", "CVE-2026-5150", "CVE-2026-5150", "libexpat1", false, "ghcr.io/jay-withers/security-testing/sectest: libexpat1", "expat: stack exhaustion in nested entities", $"{gh}/security-testing/security/code-scanning/5"),
             ("finances", "dependabot", "high", "open", "GHSA-aaaa-bbbb-cccc", "CVE-2026-4100", "sqlalchemy", true, "uv.lock", "SQL injection through a crafted order_by", $"{gh}/finances/security/dependabot/11"),
             ("finances", "dependabot", "high", "open", "GHSA-dddd-eeee-ffff", "", "python-multipart", false, "uv.lock", "Denial of service on multipart parsing", $"{gh}/finances/security/dependabot/12"),
             ("health", "codeql", "note", "open", "py/unused-import", "", "", false, "app/health/main.py:12", "Unused import", $"{gh}/health/security/code-scanning/7"),

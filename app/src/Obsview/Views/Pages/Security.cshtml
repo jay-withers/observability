@@ -1,7 +1,7 @@
 @model SecurityPage
 @{ var days = Model.Days; var v = Model.View; }
 <h1>Security</h1>
-<p class="lede">Each repository's open findings from code scanning (Trivy, CodeQL) and Dependabot, and the checkov checks it skips, worst first, then each app's latest passive ZAP scan. Open a repository for its findings.</p>
+<p class="lede">Each repository's open findings from code scanning (Trivy, CodeQL) and Dependabot that can be acted on, worst first, with the Trivy CVEs waiting on an upstream fix (no fixed version published yet) and the checkov checks it skips beneath, then each app's latest passive ZAP scan. Open a repository for its findings.</p>
 <nav class="jump" aria-label="Sections">
   <a href="#repos">Repositories</a><a href="#dast">DAST scans</a>
 </nav>
@@ -25,7 +25,7 @@ else
 {
 <p class="banner"><strong>Incomplete run.</strong> The latest feed run, from @Vulnerabilities.Stamp(partial), didn't finish; @if (v.Read is { } shown) {<text>showing the run from @Vulnerabilities.Stamp(shown).</text>} else {<text>no finished run is in the last @((int)Vulnerabilities.Window.TotalDays) days.</text>} Its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
 }
-<p class="sub">From <code>Vulnerabilities_CL</code>, the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now)@if (Vulnerabilities.SafeLink(v.RunUrl) is { } run) {<text> (<a href="@run" rel="noopener" target="_blank">run</a>)</text>}: @v.Critical critical and @v.High high open, @v.Fixable with a fix, @v.Waivers checkov waiver@(Fmt.S(v.Waivers)).</p>
+<p class="sub">From <code>Vulnerabilities_CL</code>, the feed's run of @Deployments.FormatAgo(v.Read!.Value, Model.Now)@if (Vulnerabilities.SafeLink(v.RunUrl) is { } run) {<text> (<a href="@run" rel="noopener" target="_blank">run</a>)</text>}: @v.Critical critical and @v.High high to act on; @if (v.Waiting > 0) {var split = Vulnerabilities.CriticalHigh(v.WaitingCritical, v.WaitingHigh);<text>@v.Waiting more waiting upstream@(split.Count > 0 ? $" ({string.Join(", ", split)})" : ""); </text>}@v.Waivers checkov waiver@(Fmt.S(v.Waivers)).</p>
 @if (v.Stale)
 {
 <p class="banner"><strong>Stale.</strong> The feed's latest run is over @((int)Vulnerabilities.StaleAfter.TotalHours) hours old; its <code>vuln-feed</code> check on <a href="/platform?days=@days">Platform</a> says why.</p>
@@ -36,16 +36,20 @@ else
   <a class="card nav-tile" href="/security/@r.Repo?days=@days">
     <div class="head"><span class="title">@r.Title</span><span class="go" aria-hidden="true">›</span></div>
     <div>@SecurityHtml.Badge(r.Worst, r.Label)</div>
-    @if (r.Open.Count == 0)
+    @if (r.Actionable.Count > 0)
     {
-    <div class="value small">@(r.Unscanned ? "Code scanning and Dependabot are off" : "No open findings")</div>
+    <div class="value">@r.Actionable.Count</div>
+    <div class="label">to act on · @r.ActionableCount("critical") critical · @r.ActionableCount("high") high</div>
     }
     else
     {
-    <div class="value">@r.Open.Count</div>
-    <div class="label">open · @r.Count("critical") critical · @r.Count("high") high</div>
+    <div class="value small">@(r.Unscanned ? "Code scanning and Dependabot are off" : r.Waiting.Count > 0 ? "Nothing to act on" : "No open findings")</div>
     }
-    <div class="meta foot">@r.Fixable fixable · @r.Waivers.Count waiver@(Fmt.S(r.Waivers.Count))@if (r.Unreasoned > 0) {<text> (@r.Unreasoned with no reason)</text>}@if (r.ByTool.Count > 0) {<text> · @string.Join(", ", r.ByTool.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value}"))</text>}</div>
+    @if (r.Waiting.Count > 0)
+    {
+    <div class="meta">@string.Join(" · ", [$"{r.Waiting.Count} waiting upstream", .. Vulnerabilities.CriticalHigh(r.WaitingCount("critical"), r.WaitingCount("high"))])</div>
+    }
+    <div class="meta foot">@r.Waivers.Count waiver@(Fmt.S(r.Waivers.Count))@if (r.Unreasoned > 0) {<text> (@r.Unreasoned with no reason)</text>}@if (r.ByTool.Count > 0) {<text> · @string.Join(", ", r.ByTool.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value}"))</text>}</div>
   </a>
   }
 </div>

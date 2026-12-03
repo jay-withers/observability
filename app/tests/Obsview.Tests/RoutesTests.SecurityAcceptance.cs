@@ -186,12 +186,12 @@ public partial class RoutesTests
     }
 
     [Fact]
-    public async Task Acceptance_a_repo_tile_counts_critical_high_and_fixable()
+    public async Task Acceptance_a_repo_tile_leads_with_what_can_be_acted_on()
     {
         List<Row> rows =
         [
             Vuln("bravo", "trivy", "critical", cve: "CVE-2026-1", fixable: true),
-            Vuln("bravo", "trivy", "critical", cve: "CVE-2026-2", fixable: false),
+            Vuln("bravo", "trivy", "critical", cve: "CVE-2026-2", fixable: false), // waiting upstream
             Vuln("bravo", "dependabot", "high", cve: "CVE-2026-3", fixable: true),
             Vuln("bravo", "dependabot", "medium", cve: "CVE-2026-4", fixable: true),
             Vuln("bravo", "codeql", "note", rule: "py/unused-import"),
@@ -199,10 +199,9 @@ public partial class RoutesTests
         using var app = new TestApp { Source = SecuritySource(rows), Clock = Clocks.At(SecNow) };
         using var client = await app.SignedIn();
         var tile = RepoTile(await Text(client, "/security"), "bravo");
-        Assert.Contains("<div class=\"value\">5</div>", tile, StringComparison.Ordinal);
-        Assert.Contains("2 critical", tile, StringComparison.Ordinal);
-        Assert.Contains("1 high", tile, StringComparison.Ordinal);
-        Assert.Contains("3 fixable", tile, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"value\">4</div>", tile, StringComparison.Ordinal);
+        Assert.Contains("to act on · 1 critical · 1 high", tile, StringComparison.Ordinal);
+        Assert.Contains("1 waiting upstream · 1 critical</div>", tile, StringComparison.Ordinal);
         Assert.Contains("worst critical", tile, StringComparison.Ordinal);
     }
 
@@ -211,7 +210,7 @@ public partial class RoutesTests
     {
         List<Row> rows =
         [
-            Vuln("bravo", "trivy", "CRITICAL", cve: "CVE-2026-1"),
+            Vuln("bravo", "trivy", "CRITICAL", cve: "CVE-2026-1", fixable: true),
             Vuln("bravo", "dependabot", "High", cve: "CVE-2026-2"),
         ];
         using var app = new TestApp { Source = SecuritySource(rows), Clock = Clocks.At(SecNow) };
