@@ -278,7 +278,8 @@ and workspace resolved by name, never by remote state.
   shown beneath, in a neutral colour, and never sets a repo's badge, its
   headline count, the summary's or home tile's critical and high, or (beyond
   a tiebreak) its order. Every other open finding is actionable
-  (`RepoSecurity.Actionable`). ZAP
+  (`RepoSecurity.Actionable`). The feed's run summary counts the same way, in
+  `scripts/vulnerabilities-summary.jq`: change both together. ZAP
   tiles are the latest passive scan per target, from security-testing's own
   ZAP jobs only (`Vulnerabilities.ScanJobs`, by `ContainerJobName_s`, in the
   KQL and again in C#): any app could print a line that looks like one.
