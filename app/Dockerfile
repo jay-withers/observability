@@ -6,7 +6,7 @@
 # moves them together), and the runtime's major.minor equal to mise.toml's
 # dotnet SDK, which container-build checks. Build for linux/amd64; `make
 # build` does.
-FROM ghcr.io/jay-withers/dev-containers/dotnet-app-builder:v0.25.40@sha256:a607ccfb2d2050959df7d4d07d94bc08463b34ac74ec8e9edb966524b42713bb AS builder
+FROM ghcr.io/jay-withers/dev-containers/dotnet-app-builder:v0.25.41@sha256:429800bcb490664e1f09c36d0ee92de109a17c3d5d89e6c0e47ffc624ef689ab AS builder
 
 WORKDIR /src
 
@@ -36,7 +36,7 @@ ADD --checksum=sha256:bf4a223524e40b77c304bec67e1222cf551f14880cf42c69dc046558e1
 RUN chmod 0755 /vendor && chmod 0644 /vendor/echarts.min.js
 
 
-FROM ghcr.io/jay-withers/dev-containers/dotnet-app:v0.25.40@sha256:a882df7b124f5ca0f1bbaac48fba5839c61017e60cab8c78c5e421d8545f30fd
+FROM ghcr.io/jay-withers/dev-containers/dotnet-app:v0.25.41@sha256:e3a4f64a0161b93024ebc05e8e3acaf3d979e988ac213ed55a0ad3de30a6fe23
 
 LABEL org.opencontainers.image.source="https://github.com/jay-withers/observability"
 
