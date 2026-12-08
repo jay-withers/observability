@@ -4,7 +4,7 @@ variable "project_name" {
   default     = "observability"
 
   validation {
-    # The naming module's container app name allows 32 characters; this keeps
+    # A container app name allows 32 characters (locals.naming.tf); this keeps
     # `ca-<project>-<env>` well inside it.
     condition     = can(regex("^[a-z][a-z0-9]{1,15}$", var.project_name))
     error_message = "project_name must be 2-16 lowercase alphanumeric characters, starting with a letter."

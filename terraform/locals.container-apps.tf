@@ -25,6 +25,6 @@ locals {
   # environment's default domain. `make url` prints the custom domain when
   # one is set. The default URL keeps working either way, and the smoke test
   # uses it, so a deploy never depends on the certificate being bound.
-  default_url = "https://${module.naming.container_app.name}.${data.azurerm_container_app_environment.platform.default_domain}"
+  default_url = "https://${local.names.container_app}.${data.azurerm_container_app_environment.platform.default_domain}"
   public_url  = var.custom_domain_name != "" ? "https://${var.custom_domain_name}" : local.default_url
 }

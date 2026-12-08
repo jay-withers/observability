@@ -11,7 +11,7 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 5.0"
     }
-    # obsview's passcode, and a transitive dependency of module.naming.
+    # obsview's passcode.
     random = {
       source  = "hashicorp/random"
       version = "~> 3.0"
