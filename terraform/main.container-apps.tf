@@ -1,7 +1,7 @@
 # obsview (app/), on the shared platform environment but in this project's
 # resource group, like every tenant. Grafana ran here until the cutover.
 resource "azurerm_container_app" "this" {
-  name                         = module.naming.container_app.name
+  name                         = local.names.container_app
   container_app_environment_id = data.azurerm_container_app_environment.platform.id
   resource_group_name          = data.azurerm_resource_group.this.name
   revision_mode                = "Single"
