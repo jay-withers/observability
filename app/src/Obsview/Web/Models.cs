@@ -1,6 +1,5 @@
 namespace Obsview.Web;
 
-/// <summary>What every page's layout needs: the tab, the range and the banner.</summary>
 public abstract class PageModel
 {
     public string Page { get; init; } = "";
@@ -13,18 +12,13 @@ public abstract class PageModel
 
     public string Environment { get; init; } = "";
 
-    /// <summary>
-    /// The release this revision runs, beside the app's name on every
-    /// signed-in page: <c>IMAGE_TAG</c>, trimmed, empty when unset or blank (a
-    /// local run), which shows nothing. Not a secret: /healthz reports it.
-    /// </summary>
+    /// <summary><c>IMAGE_TAG</c>; empty locally. Not a secret: /healthz reports it.</summary>
     public string Release { get; init; } = "";
 
     public IReadOnlyList<string> AppSlugs { get; init; } = [];
 
     public virtual string Title => "Observability";
 
-    /// <summary>The chart payload, serialised for the page's JSON block; null when it draws no charts.</summary>
     public string? PayloadJson { get; init; }
 }
 
@@ -84,7 +78,6 @@ public sealed class AppsPage : PageModel
     public override string Title => "Apps · Observability";
 }
 
-/// <summary>The ops, costs and errors panels an app's page and the platform's share.</summary>
 public sealed class Panels
 {
     public OpsView? Ops { get; init; }
@@ -186,17 +179,11 @@ public sealed class DeliveryPage : PageModel
     public override string Title => $"{Name} · Observability";
 }
 
-// --- partials ---------------------------------------------------------------
-
 public sealed record DeploymentsPanel(DeploymentsView View, string Group, bool PerApp, int Days, IReadOnlyList<string> AppSlugs);
 
 public sealed record VulnerabilityFeedPanel(SecurityView View, int Days);
 
-/// <summary>
-/// <paramref name="View"/> is null when there is no data on what was fixed,
-/// <paramref name="Open"/> when there is none on what is open: they can come
-/// from different feeds, so either shows without the other.
-/// </summary>
+/// <summary>Fixed and open can come from different feeds, so either shows without the other.</summary>
 public sealed record RepairsPanel(string Title, string Group, RepairView? View, IReadOnlyList<Repair>? Open, string OpenNote, DateTimeOffset Now);
 
 public sealed record OpsPanel(OpsView View, string Group, bool PerApp, int Days, IReadOnlyList<string> Silent);

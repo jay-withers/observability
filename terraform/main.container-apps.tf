@@ -1,13 +1,10 @@
-# obsview (app/), on the shared platform environment but in this project's
-# resource group, like every tenant. Grafana ran here until the cutover.
 resource "azurerm_container_app" "this" {
   name                         = local.names.container_app
   container_app_environment_id = data.azurerm_container_app_environment.platform.id
   resource_group_name          = data.azurerm_resource_group.this.name
   revision_mode                = "Single"
 
-  # The shared environment is Consumption-only; stated so a plan doesn't
-  # propose clearing what the API reports back.
+  # The shared environment is Consumption-only; stated so a plan doesn't propose clearing it.
   workload_profile_name = "Consumption"
 
   identity {
@@ -15,14 +12,13 @@ resource "azurerm_container_app" "this" {
     identity_ids = [azurerm_user_assigned_identity.this.id]
   }
 
-  # The one secret obsview reads, as APP_PASSCODE (`make deploy` maps it).
+  # `make deploy` maps it to APP_PASSCODE.
   secret {
     name  = "passcode"
     value = random_password.passcode.result
   }
 
   ingress {
-    # Public, behind obsview's passcode.
     external_enabled = true
     target_port      = local.target_port
     transport        = "auto"
@@ -34,9 +30,7 @@ resource "azurerm_container_app" "this" {
   }
 
   template {
-    # **Scale to zero.** Opened a few times a week; the price is a cold start
-    # of a few seconds on the first load. Alerting lives in Azure Monitor, so
-    # nothing depends on this being awake.
+    # Opened a few times a week, and alerting lives in Azure Monitor, so a cold start is fine.
     min_replicas               = 0
     max_replicas               = 1
     cooldown_period_in_seconds = 900
@@ -47,18 +41,13 @@ resource "azurerm_container_app" "this" {
       cpu    = local.container_cpu
       memory = local.container_memory
 
-      # Read by the first revision's placeholder image only, so the probes
-      # find it on the port they check. Everything obsview reads is set by
-      # `make deploy` (see ignore_changes below).
+      # Only for the first revision's placeholder image; `make deploy` sets the real env.
       env {
         name  = "PORT"
         value = tostring(local.target_port)
       }
 
-      # Both probes use /healthz, which answers from memory. /readyz reaches
-      # Log Analytics; the smoke test checks it once per deploy, but as the
-      # readiness probe a slow workspace would take the app out of rotation
-      # and hide the error page that explains it.
+      # /readyz reaches Log Analytics: as the readiness probe a slow workspace would hide the error page.
       liveness_probe {
         transport               = "HTTP"
         port                    = local.target_port
@@ -83,13 +72,7 @@ resource "azurerm_container_app" "this" {
 
   tags = local.tags
 
-  # **`make deploy` owns the image and the env**, as health's does, but with
-  # `--replace-env-vars` rather than its `--set-env-vars`: it sets IMAGE_TAG
-  # (what /healthz reports and the smoke test checks) alongside every other
-  # value obsview reads, taken
-  # from this config's outputs. Terraform managing the env as well would show
-  # IMAGE_TAG as drift on every plan. So a change to the env is a change to
-  # the Makefile's `deploy`, and lands on the next deploy.
+  # `make deploy` owns the image and env (it sets IMAGE_TAG), else every plan would show drift.
   lifecycle {
     ignore_changes = [
       template[0].container[0].image,
@@ -97,23 +80,12 @@ resource "azurerm_container_app" "this" {
     ]
   }
 
-  # So the first page load after the first apply can already query the
-  # workspace, rather than erroring until the role assignment lands.
+  # So the first page load after the first apply can already query the workspace.
   depends_on = [azurerm_role_assignment.workspace_reader]
 }
 
-# --- the custom domain --------------------------------------------------------
-#
-# The same shape as finances, health and career, which hit and confirmed the
-# provider's gaps first. Both resources are guarded by the same count: a
-# hostname binds to exactly one container app globally.
-#
-# **The certificate lands in the *platform's* resource group**, as a child of
-# the environment, so cd-terraform's identity (Contributor on this project's
-# group only) cannot create it: an apply that adds or replaces it is local.
-#
-# **Both DNS records must resolve before apply.** Azure validates them during
-# issuance, not after. `make dns` prints them.
+# The certificate lands in the platform's resource group, which cd-terraform can't write: apply it locally.
+# Both DNS records must resolve before apply (`make dns` prints them).
 resource "azurerm_container_app_environment_managed_certificate" "this" {
   count = var.custom_domain_name != "" ? 1 : 0
 
@@ -122,8 +94,7 @@ resource "azurerm_container_app_environment_managed_certificate" "this" {
   subject_name                 = var.custom_domain_name
   domain_control_validation    = "CNAME"
 
-  # Azure requires the hostname to already be registered on an app in the
-  # environment before it will issue the managed certificate.
+  # Azure needs the hostname registered on an app before it issues the certificate.
   depends_on = [azurerm_container_app_custom_domain.this]
 }
 
@@ -134,16 +105,9 @@ resource "azurerm_container_app_custom_domain" "this" {
   container_app_id         = azurerm_container_app.this.id
   certificate_binding_type = "Disabled"
 
-  # container_app_environment_certificate_id is deliberately unset: passing a
-  # *managed* certificate's id 400s the plan
-  # (hashicorp/terraform-provider-azurerm#25788).
-  #
-  # **The apply cannot finish the bind, and says nothing about it.** ARM's bind
-  # needs the certificate id and the provider has no field for it
-  # (hashicorp/terraform-provider-azurerm#27362, open), so `make bind-domain`
-  # is the manual step after any apply that recreates either resource. The bind
-  # leaves the domain at `SniEnabled`; ignoring both arguments stops every plan
-  # from proposing to replace it back to `Disabled`, which would unbind it.
+  # Certificate id deliberately unset: a managed certificate's id 400s the plan (azurerm#25788).
+  # The provider can't finish the bind (#27362), so `make bind-domain` follows any apply that
+  # recreates either resource; ignoring both stops plans reverting it to `Disabled`.
   lifecycle {
     ignore_changes = [certificate_binding_type, container_app_environment_certificate_id]
   }

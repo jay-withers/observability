@@ -2,11 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace Obsview.Tests;
 
-/// <summary>
-/// The tester's pass over "lead each Security tile with what can be acted on,
-/// and show what waits on an upstream fix as background", written from the
-/// request and its acceptance criteria, through the routes only.
-/// </summary>
 public partial class RoutesTests
 {
     private static async Task<string> SecurityHtmlFor(List<Row> rows, string path = "/security")
@@ -25,8 +20,6 @@ public partial class RoutesTests
     }
 
     private static List<string> TileOrder(string html) => [.. RepoTileHrefs(html).Select(h => h.Split('?')[0]["/security/".Length..])];
-
-    // --- what counts as waiting upstream ----------------------------------
 
     [Fact]
     public async Task Tester_only_unfixed_trivy_is_waiting_every_other_open_tool_is_actionable()
@@ -84,8 +77,6 @@ public partial class RoutesTests
         Assert.Contains("0 critical and 0 high to act on", html, StringComparison.Ordinal);
     }
 
-    // --- the tile ---------------------------------------------------------
-
     [Fact]
     public async Task Tester_a_repo_with_only_waiting_criticals_is_calm()
     {
@@ -141,8 +132,6 @@ public partial class RoutesTests
         Assert.Equal(["dark", "spotless"], TileOrder(html));
     }
 
-    // --- order ------------------------------------------------------------
-
     [Fact]
     public async Task Tester_tiles_order_by_actionable_severity_whatever_is_waiting()
     {
@@ -175,8 +164,6 @@ public partial class RoutesTests
         ]);
         Assert.Equal(["b-critical", "c-high", "a-medium"], TileOrder(html));
     }
-
-    // --- the summary line ---------------------------------------------------
 
     [Fact]
     public async Task Tester_summary_gives_actionable_critical_high_and_waiting_apart()
@@ -226,8 +213,6 @@ public partial class RoutesTests
         Assert.DoesNotContain("sev-critical", tile, StringComparison.Ordinal);
     }
 
-    // --- the repo page --------------------------------------------------------
-
     [Fact]
     public async Task Tester_repo_page_splits_actionable_from_waiting()
     {
@@ -262,8 +247,7 @@ public partial class RoutesTests
     [Fact]
     public async Task Tester_waiting_findings_on_the_repo_page_are_not_coloured_as_alarms()
     {
-        // "Show findings waiting on an upstream fix as background": a waiting
-        // critical's row should not carry the same red dot as an actionable one.
+        // A waiting critical's row should not carry the same red dot as an actionable one.
         var html = await SecurityHtmlFor([Vuln("calm", "trivy", "critical", cve: "CVE-W1")], "/security/calm");
         var wait = html.IndexOf("id=\"waiting\"", StringComparison.Ordinal);
         var waive = html.IndexOf("id=\"waivers\"", StringComparison.Ordinal);

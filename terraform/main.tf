@@ -1,11 +1,4 @@
-# obsview over the shared Log Analytics workspace. The Container Apps
-# environment and the workspace are **not** here: they belong to jay-withers/azure-container-apps and are
-# resolved by name in data.tf. Everything this project owns is in its own
-# resource group, named in locals.naming.tf.
-
-# The resource group is github-repos' (`create_resource_groups`), which
-# imported the one this config's first apply made. Dropped from this state
-# without touching Azure; data.tf looks it up by the same name.
+# The resource group is github-repos'; dropped from this state without touching Azure.
 removed {
   from = azurerm_resource_group.this
 

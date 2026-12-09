@@ -10,12 +10,7 @@ using Obsview.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// The app's own settings: a local run's `.env` (OBSVIEW_ENV_FILE, which
-// `make run` points at the repo root's .env, or ./.env), then the environment, which
-// always wins. A configuration of their own, not the host's: the host's
-// strips the ASPNETCORE_ and DOTNET_ prefixes, so its "ENVIRONMENT" would be
-// ASPNETCORE_ENVIRONMENT when ENVIRONMENT is unset, and the KQL would filter
-// on "Development".
+// Not the host's configuration: it strips the ASPNETCORE_ prefix, so ENVIRONMENT would read ASPNETCORE_ENVIRONMENT.
 var appConfig = new ConfigurationBuilder()
     .Add(new MemoryConfigurationSource { InitialData = DotEnv.Read(Environment.GetEnvironmentVariable("OBSVIEW_ENV_FILE") ?? ".env") })
     .AddEnvironmentVariables()
@@ -32,17 +27,12 @@ builder.Services.AddSingleton<ILogsSource>(services => services.GetRequiredServi
         TimeSpan.FromSeconds(s.CacheTtlSeconds)));
 builder.Services.AddHostedService<Warmer>();
 builder.Services.AddControllersWithViews();
-// Nothing here is protected across restarts (the session and CSRF cookies are
-// signed by their own keys; MVC's data protection is only registered, never
-// used), so the framework's key ring needn't outlive the process, nor warn at
-// every start that it won't.
+// Nothing is protected across restarts, so the key ring needn't outlive the process.
 builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
 builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
-// Text is written as itself, not as character references: "–" and "›" are
-// display text, and escaping them would only make the HTML harder to read.
+// "–" and "›" are display text; escaping them only makes the HTML harder to read.
 builder.Services.Configure<WebEncoderOptions>(o => o.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 
-// $PORT, as `make deploy` sets it and the ingress targets (8000 by default).
 var port = appConfig["PORT"] is { Length: > 0 } p ? p : "8000";
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
@@ -56,11 +46,7 @@ if (settings.RequirePasscode && settings.Passcode.Length == 0)
     Log.NoPasscode(startup);
 }
 
-// Outermost, so the headers land on everything; then the cross-site refusal,
-// before any page sees an unsafe request.
-// The ingress's X-Forwarded-For and -Proto, trusted from any address as the
-// Python app's server did (forwarded_allow_ips="*"): only the Container Apps
-// ingress can reach the replica.
+// Forwarded headers trusted from any address: only the Container Apps ingress can reach the replica.
 var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
 forwarded.KnownIPNetworks.Clear();
 forwarded.KnownProxies.Clear();
@@ -78,9 +64,7 @@ else
     Log.NoVendor(startup, vendor);
 }
 
-// Answers from memory alone, so the liveness probe never restarts a replica
-// because Log Analytics was slow. It reports the image tag, which is what the
-// shared smoke test checks.
+// From memory alone, so the liveness probe never restarts a replica because Log Analytics was slow.
 app.MapGet("/healthz", (Settings settings) => Results.Json(new Dictionary<string, string>
 {
     ["status"] = "ok",
@@ -88,10 +72,7 @@ app.MapGet("/healthz", (Settings settings) => Results.Json(new Dictionary<string
     ["version"] = Environment.GetEnvironmentVariable("IMAGE_TAG") ?? "unknown",
 }));
 
-// Can this replica read the workspace? The shared smoke test checks it after
-// every deploy, so a wrong WORKSPACE_ID or a missing role fails the deploy
-// (and rolls it back) instead of the first page load. Not the readiness
-// probe: a slow workspace must not take the app out of rotation.
+// The smoke test checks it after every deploy. Not the readiness probe: a slow workspace must not take the app out of rotation.
 app.MapGet("/readyz", async (Settings settings, Queries queries, ILogsSource source, CancellationToken cancellationToken) =>
 {
     if (settings.UseDemo && !settings.Demo)
@@ -127,7 +108,6 @@ app.MapGet("/manifest.json", () => Results.Json(new Dictionary<string, object>
 app.MapControllers();
 await app.RunAsync().ConfigureAwait(false);
 
-/// <summary>The entry point, public so the route tests can host it.</summary>
 public partial class Program
 {
     protected Program()

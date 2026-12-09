@@ -1,20 +1,7 @@
 #!/usr/bin/env bash
-# Posts a JSON array of rows through the Logs Ingestion API, for the
-# schedule-* workflows. The stream defaults to OpsEvents_CL; schedule-costs
-# names Costs_CL:
-#
+# Posts a JSON array of rows through the Logs Ingestion API (default table OpsEvents_CL):
 #   post-ops-events.sh <rows.json> [table]
-#
-# The API takes at most 1 MB per request, so a larger file is posted in
-# chunks of whole rows, each under POST_MAX_BYTES (default 900000, a margin
-# under the limit), one after another; the first chunk refused fails the run.
-# A chunk already posted stays posted: the readers take the latest run's
-# rows, and a failed run's feed row says so.
-#
-# Needs an `az` login with Monitoring Metrics Publisher on the platform's
-# events rule, and EVENTS_INGESTION_ENDPOINT and EVENTS_DCR_IMMUTABLE_ID in the
-# environment (set on `dev` by github-repos for `send_events`). Fails loudly:
-# a silent gap here would look exactly like a healthy night.
+# The API takes at most 1 MB a request, so rows go in chunks; the first refused fails the run.
 set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
@@ -35,8 +22,7 @@ trap 'rm -rf "$out" "$parts"' EXIT
 if (($(wc -c <"$rows") <= max)); then
   bodies=("$rows")
 else
-  # Greedy: each row joins the current chunk unless that would pass the limit.
-  # A single row over it goes alone, and the API refuses it.
+  # A single row over the limit goes alone, and the API refuses it.
   jq -c --argjson max "$max" '
     reduce .[] as $r ({chunks: [[]], size: 2};
       (($r | tojson | utf8bytelength) + 1) as $n

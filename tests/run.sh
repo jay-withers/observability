@@ -1,19 +1,10 @@
 #!/usr/bin/env bash
-# Runs every tests/*.test.sh: each test_* function in its own subshell, with a
-# fresh scratch directory whose bin/ is first on PATH, so the stubs a test
-# writes there (az, curl, openssl, sleep) stand in for the real thing.
-#
-#   tests/run.sh          (or `make test`; pre-commit runs it too)
-#
-# No framework to install: bash and jq, which the scripts need anyway, so the
-# same run works locally (jq from mise.toml) and on the pre-commit runner.
+# Runs every test_* function in tests/*.test.sh, each in its own subshell with a fresh scratch dir.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export ROOT
-# A commit hook runs with GIT_DIR and GIT_INDEX_FILE set to the repository being
-# committed to, which any git a test runs would use instead of its own scratch
-# one, `git init` and `git add` included.
+# A commit hook sets GIT_DIR and GIT_INDEX_FILE, which a test's own git would use instead of its scratch repo.
 while read -r var; do
   unset "$var"
 done < <(git rev-parse --local-env-vars)

@@ -38,7 +38,6 @@ public sealed class SeeOther(string location) : IActionResult
     }
 }
 
-/// <summary>The sign-in form: the only page open without a session.</summary>
 public sealed class LoginController(Settings settings, Session session) : Controller
 {
     [HttpGet("/login")]
@@ -47,13 +46,10 @@ public sealed class LoginController(Settings settings, Session session) : Contro
     [HttpPost("/login")]
     public IActionResult SignIn([FromForm] string? passcode, [FromForm(Name = "csrf_token")] string? csrfToken)
     {
-        // Before the passcode, so a forged post can't even try one. The
-        // re-render carries a fresh token, so a retry works.
+        // Before the passcode, so a forged post can't even try one.
         if (!Csrf.Valid(Request, csrfToken ?? ""))
         {
-            // No cookie at all means the browser won't keep it (cookies
-            // blocked, or plain http on a host other than localhost, where a
-            // Secure cookie is dropped), and "try again" would fail the same way.
+            // No cookie at all means the browser won't keep it, so "try again" would fail the same way.
             var why = Request.Cookies.ContainsKey(Csrf.CookieName)
                 ? "That form had expired. Try again."
                 : "Signing in needs cookies, over https or on localhost.";
@@ -91,19 +87,11 @@ public sealed class LoginController(Settings settings, Session session) : Contro
     };
 }
 
-/// <summary>
-/// The pages. Each reads its queries at once (<see cref="Queries.GatherAsync"/>)
-/// and builds its views from the rows; a failed secondary query leaves its
-/// card saying so and the rest of the page renders.
-/// </summary>
+/// <summary>A failed secondary query leaves its card saying so and the rest of the page renders.</summary>
 [RequireSession]
 public sealed partial class PagesController(Queries queries, Settings settings, TimeProvider clock) : Controller
 {
-    /// <summary>
-    /// Checks that write a row on every run, so no row in 48 hours means the
-    /// check itself has stopped: said as a problem, not left as an absent
-    /// section that reads like nothing running.
-    /// </summary>
+    /// <summary>Checks that write a row every run, so 48 hours without one means the check itself has stopped.</summary>
     public static readonly IReadOnlyList<string> AlwaysReport = ["session", "cost-feed", "vuln-feed", "delivery-feed"];
 
 
@@ -114,10 +102,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     [HttpGet("/")]
     public async Task<IActionResult> Home(string? days, CancellationToken cancellationToken)
     {
-        // A tile per page, each with its headline: the apps' deploys, problems
-        // and errors, the platform's, and the month's spend against the budget.
-        // Every query is optional here: a failed one leaves its figures
-        // "unavailable", and each tile still opens its page.
+        // Every query is optional here: a failed one leaves its figures "unavailable".
         var span = Queries.Range(days);
         var now = clock.GetUtcNow();
         var got = await queries.GatherAsync(queries.HomeQueries(span, now), cancellationToken).ConfigureAwait(false);
@@ -187,10 +172,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         return View("Home", model);
     }
 
-    // The estate-wide views this replaced, kept as redirects so bookmarks
-    // land somewhere: deploys are all apps', ops mostly the platform's, and
-    // costs the whole subscription's. One action each, so whatever spelling
-    // routing matches (a trailing slash, another case) has its target.
+    // Old estate-wide URLs, kept as redirects so bookmarks land somewhere. One action each so every spelling routing matches has a target.
     [HttpGet("/deployments")]
     public IActionResult OldDeployments(string? days) => new SeeOther($"/apps?days={Queries.Range(days)}");
 
@@ -229,8 +211,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
                 allCosts is not null && end is { } last ? Costs.Spend(Apps.CostsFor(app, allCosts), last, span) : null,
                 totals))
             .ToList();
-        // Every deploy is an app's (only container-apps-deploy writes the
-        // table), so the estate's deploy panels live here, under the cards.
+        // Only container-apps-deploy writes the table, so every deploy is an app's.
         var view = Deployments.Build(deploys, span, now);
         var model = new AppsPage
         {
@@ -304,8 +285,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     [HttpGet("/platform")]
     public async Task<IActionResult> Platform(string? days, CancellationToken cancellationToken)
     {
-        // Everything no app owns. Every query here is optional: one that fails
-        // renders a "couldn't read" card and the rest of the page is current.
+        // Every query here is optional: one that fails renders a "couldn't read" card.
         var span = Queries.Range(days);
         var now = clock.GetUtcNow();
         var specs = queries.AppQueries(span, now);
@@ -337,9 +317,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     [HttpGet("/overall")]
     public async Task<IActionResult> Overall(string? days, CancellationToken cancellationToken)
     {
-        // The whole subscription's costs: the budget, and every resource
-        // group's spend broken down by area, group and service. The same query
-        // and window as the other pages, so they share the cache.
+        // The same query and window as the other pages, so they share the cache.
         var span = Queries.Range(days);
         var now = clock.GetUtcNow();
         var spec = queries.AppQueries(span, now)["costs"];
@@ -369,7 +347,6 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     [HttpGet("/slo")]
     public async Task<IActionResult> SloIndex(string? days, CancellationToken cancellationToken)
     {
-        // A tile per app: its worst SLO status and the budget it has least of.
         // The window is fixed, so the range only carries through the links.
         var span = Queries.Range(days);
         var now = clock.GetUtcNow();
@@ -392,8 +369,6 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     [HttpGet("/slo/{slug}")]
     public async Task<IActionResult> SloApp(string slug, string? days, CancellationToken cancellationToken)
     {
-        // One app's SLIs in full: each against its target, its error budget,
-        // burn rates and the budget's burn-down over the window.
         if (Apps.Find(slug) is not { } app)
         {
             return NotFound();
@@ -431,9 +406,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     [HttpGet("/security")]
     public async Task<IActionResult> Security(string? days, CancellationToken cancellationToken)
     {
-        // A tile per repo from the vulnerability feed's latest run, worst
-        // first, and a tile per app ZAP scanned. Neither follows the range,
-        // and either query may fail alone: its section says so.
+        // Neither follows the range, and either query may fail alone.
         var span = Queries.Range(days);
         var now = clock.GetUtcNow();
         var got = await queries.GatherAsync(queries.SecurityQueries(), cancellationToken).ConfigureAwait(false);
@@ -458,10 +431,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     [HttpGet("/security/{repo}")]
     public async Task<IActionResult> SecurityRepo(string repo, string? days, CancellationToken cancellationToken)
     {
-        // One repo's open findings and its accepted checkov waivers. A repo
-        // the latest run didn't read is a 404; if the query failed, or the
-        // feed has no complete run at all, there is no telling, so the page
-        // says so rather than guessing.
+        // If the query failed or the feed has no complete run, there is no telling, so the page says so rather than 404ing.
         if (!RepoName().IsMatch(repo))
         {
             return NotFound();
@@ -508,11 +478,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
     public Task<IActionResult> DeliveryFixes(string? days, CancellationToken cancellationToken) =>
         DeliveryView("DeliveryFixes", "Time to fix", days, v => [("deploys", v.Deploys?.Charts), ("vulns", v.Fixed?.Charts)], cancellationToken);
 
-    /// <summary>
-    /// A Delivery page, with the chart groups it draws. Every query is
-    /// optional and the windows are fixed, so the range only carries through
-    /// the links.
-    /// </summary>
+    /// <summary>The windows are fixed, so the range only carries through the links.</summary>
     private async Task<IActionResult> DeliveryView(
         string view,
         string name,
@@ -553,11 +519,8 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         return Delivery.Build(rows is null ? null : Delivery.Parse(rows), deploys, security, now);
     }
 
-    /// <summary>A GitHub repository name; anything else is no repo of ours.</summary>
     [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9._-]{1,100}$")]
     private static partial System.Text.RegularExpressions.Regex RepoName();
-
-    // --- shared ------------------------------------------------------------
 
     private static readonly IReadOnlyList<string> Slugs = [.. Apps.All.Select(a => a.Slug)];
 
@@ -577,24 +540,16 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         return payload;
     }
 
-    /// <summary>The always-reporting checks with no current row, by title, given the kinds of the platform's current rows.</summary>
     public static List<string> Silent(IEnumerable<string> kinds)
     {
         var present = kinds.ToHashSet(StringComparer.Ordinal);
         return [.. Ops.Sections.Where(s => AlwaysReport.Contains(s.Kind) && !present.Contains(s.Kind)).Select(s => s.Title)];
     }
 
-    /// <summary>
-    /// The estate's last day with data, not the app's, so an app with no
-    /// spend for a few days isn't shown an older range.
-    /// </summary>
+    /// <summary>The estate's last day with data, not the app's, so a quiet app isn't shown an older range.</summary>
     private static DateOnly CostEnd(IReadOnlyList<Cost> all, DateTimeOffset now) => Costs.LastDay(all, Times.Day(now));
 
-    /// <summary>
-    /// Every app's SLO report from the <c>deploys</c>, <c>http</c> and
-    /// <c>jobs</c> results. Each query is optional: a failed one makes the
-    /// SLIs it feeds read "unavailable" rather than failing the page.
-    /// </summary>
+    /// <summary>A failed query makes the SLIs it feeds read "unavailable" rather than failing the page.</summary>
     private List<SloReport> SloReports(Dictionary<string, Result> got, DateTimeOffset now, IReadOnlyList<App> which)
     {
         var deployRows = queries.Ok(got["deploys"], "deploys");
@@ -606,11 +561,6 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         return [.. which.Select(a => Apps.SloReportFor(a, hours, runs, deploys, now))];
     }
 
-    /// <summary>
-    /// The ops, costs and errors panels shared by an app's page and the
-    /// platform's, over the rows the slice keeps. A failed query leaves its
-    /// view null, and its card says so.
-    /// </summary>
     private Panels BuildPanels(
         Dictionary<string, Result> got,
         Func<List<OpsEvent>, List<OpsEvent>> events,
@@ -634,8 +584,7 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         if (costRows is not null)
         {
             var all = Costs.Parse(costRows);
-            // Only the slice's rows, stacked by its own services: the budget
-            // and the estate's areas are the Overall page's.
+            // The budget and the estate's areas belong to the Overall page.
             costView = Costs.Build(costs(all), span, now, settings.Budget, CostEnd(all, now), byArea: false);
         }
 
@@ -671,7 +620,6 @@ public sealed partial class PagesController(Queries queries, Settings settings, 
         };
     }
 
-    /// <summary>A former name (<see cref="App.Former"/>) to the app's own URL, query kept.</summary>
     private SeeOther ToSlug(string page, App app) => new($"{page}/{app.Slug}{Request.QueryString}");
 
     private ViewResult Failed(string page, int days, QueryFailedException failure)

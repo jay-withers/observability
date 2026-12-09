@@ -1,15 +1,6 @@
 name: schedule-delivery
 
-# Daily delivery feed: scripts/check-delivery.sh reads what every repository
-# shipped over the last 90 days (features, fixes and Renovate's updates, with
-# the release holding each) and the critical and high vulnerabilities it
-# fixed, and this posts them to the platform's Delivery_CL table for obsview's
-# Delivery view. Every run posts the whole 90 days under one RunUrl, ending
-# with a run-complete row, so history is there from the first run and a missed
-# day repairs itself.
-#
-# The feed reports on itself as one OpsEvents_CL `delivery-feed` row, as
-# schedule-vulnerabilities does, and uses the same GitHub App and identity.
+# Daily delivery feed into Delivery_CL. Every run posts the whole 90 days, so a missed day repairs itself.
 on:
   schedule:
     - cron: "7 5 * * *"
@@ -42,8 +33,7 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # Read-only, every repo of the owner's installation; revoked when the
-      # job ends.
+      # Read-only; revoked when the job ends.
       - name: GitHub App token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -61,14 +51,11 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: scripts/check-delivery.sh jay-withers "$RUN_URL" > "$RUNNER_TEMP/delivery.json"
 
-      # In chunks, in order, stopping at the first refused: the run-complete
-      # row is last, so it lands only if everything did.
+      # The run-complete row is posted last, so it lands only if everything did.
       - name: Record what shipped
         run: scripts/post-ops-events.sh "$RUNNER_TEMP/delivery.json" Delivery_CL
 
-      # Without a login there is no way to post, so that failure shows only as
-      # a red run, and the delivery-feed heartbeat (check-heartbeats.sh) goes
-      # overdue after 36 hours. The delivery-feed row covers everything after it.
+      # Without a login there is no way to post; the delivery-feed heartbeat goes overdue instead.
       - name: Record the feed's outcome
         if: always() && steps.login.outcome == 'success'
         env:

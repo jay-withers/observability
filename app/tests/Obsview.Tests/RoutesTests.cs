@@ -5,7 +5,6 @@ using Obsview.Web;
 
 namespace Obsview.Tests;
 
-/// <summary>The pages through the app, as a browser sees them: sign-in, rendering, failures and redirects.</summary>
 [Collection(nameof(ImageTag))]
 public partial class RoutesTests
 {
@@ -45,9 +44,7 @@ public partial class RoutesTests
     [Fact]
     public async Task The_hosts_own_environment_name_never_becomes_the_kql_filter()
     {
-        // Regression: settings were read from the host's configuration, where
-        // the ASPNETCORE_/DOTNET_ "ENVIRONMENT" (this host's is "Testing")
-        // stood in for an unset ENVIRONMENT and filtered every query on it.
+        // Regression: the host's configuration let ASPNETCORE_ENVIRONMENT stand in for an unset ENVIRONMENT.
         using var app = new TestApp { RealSettings = true };
         using var client = app.Browser();
         var body = JsonElement.Parse(await Text(client, "/healthz"));
@@ -340,10 +337,7 @@ public partial class RoutesTests
     }
 }
 
-/// <summary>
-/// <c>IMAGE_TAG</c> is read from the process environment, so the tests that
-/// set it run one at a time, and put it back.
-/// </summary>
+/// <summary><c>IMAGE_TAG</c> is read from the process environment, so these tests run one at a time.</summary>
 [CollectionDefinition(nameof(ImageTag), DisableParallelization = true)]
 public sealed class ImageTag : IDisposable
 {

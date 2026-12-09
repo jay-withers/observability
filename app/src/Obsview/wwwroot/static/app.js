@@ -1,9 +1,5 @@
 // Draws every [data-chart] element from the JSON in #chart-data.
-//
-// A static file rather than an inline script, so the CSP's script-src 'self'
-// covers it with no nonce. Colours come from the CSS custom properties in
-// app.css, read at draw time, so light and dark are defined once there and a
-// change of the OS theme redraws with the other set.
+// A static file so the CSP's script-src 'self' covers it with no nonce.
 (function () {
   "use strict";
   // The pinned section links sit below the header where it is pinned too
@@ -24,8 +20,7 @@
   var OUTCOMES = ["success", "untested", "rolled_back", "failed"];
   var OUTCOME_LABEL = { success: "Success", untested: "Untested", rolled_back: "Rolled back", failed: "Failed" };
   var OUTCOME_TOKEN = { success: "--status-good", untested: "--status-neutral", rolled_back: "--status-warning", failed: "--status-critical" };
-  // Colour follows the trigger's name, never its rank, so a range where
-  // merges outnumber Renovate does not swap their colours.
+  // Colour follows the trigger's name, never its rank, so colours don't swap between ranges.
   var TRIGGER_TOKEN = { renovate: "--series-1", merge: "--series-2", manual: "--series-3" };
 
   function token(name) {
@@ -65,10 +60,6 @@
   }
   function merge(a, b) { return Object.assign({}, a, b); }
 
-  // The builders for one set of chart data. An app's page carries several
-  // views' sets, keyed by group, and each chart element names its group with
-  // data-group; the estate views carry one set. Each builder (and every
-  // tooltip formatter it leaves behind) closes over its own set.
   function buildersFor(charts) { return {
     outcomes: function () {
       var gap = token("--surface");
@@ -111,8 +102,7 @@
     timeline: function (el) {
       var t = charts.timeline;
       var start = new Date(charts.start);
-      // On a phone the full "repo / app" label takes half the width; the repo
-      // alone is enough to tell the rows apart, and the tooltip has the rest.
+      // On a phone the full "repo / app" label takes half the width.
       var narrow = el.clientWidth < 520;
       return merge(base(), {
         grid: { left: 8, right: 16, top: 8, bottom: 28, containLabel: true },
@@ -175,8 +165,6 @@
       });
     },
 
-    // One row per check, one column per day, coloured by the worst status
-    // that day. Empty cells are days with no row.
     grid: function (el) {
       var g = charts.grids[el.getAttribute("data-key")];
       var narrow = el.clientWidth < 520;
@@ -236,8 +224,6 @@
 
     treemap: function () {
       var symbol = payload.symbol || "";
-      // The estate's top level is its areas, coloured as the daily chart's;
-      // a slice's is its resource groups, coloured in turn.
       var data = charts.treemap.map(function (node, n) {
         var i = charts.by_area ? charts.series_keys.indexOf(node.name) : n;
         return merge(node, { itemStyle: { color: token("--series-" + ((i % 5) + 1)) } });
@@ -266,9 +252,6 @@
       });
     },
 
-    // One SLI's error budget left per day (charts.burndown[key]): a line
-    // that falls as bad events spend it, with zero marked, since spent is
-    // where it stops being a budget.
     burndown: function (el) {
       var series = (charts.burndown || {})[el.getAttribute("data-key")];
       if (!series) return null;
@@ -303,7 +286,6 @@
       });
     },
 
-    // Features and fixes per week, stacked: a fixed colour each.
     shipped: function () {
       var s = charts.shipped;
       var gap = token("--surface");
@@ -357,8 +339,7 @@
   var pending;
   var width = window.innerWidth;
   window.addEventListener("resize", function () {
-    // Phones fire resize as the URL bar slides in and out on scroll; only a
-    // change of width (rotation, a desktop window) needs a redraw.
+    // Phones fire resize as the URL bar slides; only a width change needs a redraw.
     if (window.innerWidth === width) return;
     width = window.innerWidth;
     clearTimeout(pending);

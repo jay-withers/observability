@@ -1,10 +1,6 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154 # tmp, out, err, status: set by lib.sh's setup and run
-# More of scripts/check-vulnerabilities.sh's edges, from the request's side:
-# waiver reasons as people write them, and code scanning rows' fix and ID.
-# Reuses check-vulnerabilities.test.sh's stub_github and $vulns, which
-# tests/run.sh has sourced already (this file sorts after it).
-
+# Reuses check-vulnerabilities.test.sh's stub_github and $vulns (this file sorts after it).
 test_vulns_waivers_unicode_reasons_survive() {
   stub_github health
   local src="$tmp/src/health"
@@ -20,9 +16,7 @@ TF
 }
 
 test_vulns_waivers_a_config_skip_does_not_borrow_a_longer_ids_reason() {
-  # CKV_AZURE_1 has no comment of its own. The only whole-line comment naming
-  # anything is about CKV_AZURE_189, which contains "CKV_AZURE_1" as text:
-  # that is not CKV_AZURE_1's reason, so it must read as no reason given.
+  # CKV_AZURE_189 contains "CKV_AZURE_1" as text, which must not count as CKV_AZURE_1's reason.
   stub_github health
   local src="$tmp/src/health"
   mkdir -p "$src"

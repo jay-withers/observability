@@ -2,12 +2,7 @@ using System.Net;
 
 namespace Obsview.Tests;
 
-/// <summary>
-/// The Security area's second-round states, through the routes: not scanned,
-/// an unfinished feed run, case-insensitive repo URLs, no feed data, a failed
-/// ZAP scan and scan lines from other workloads. Rows are written raw here
-/// (no automatic run-complete row), so each test says which runs finished.
-/// </summary>
+/// <summary>Rows are written raw here (no automatic run-complete row), so each test says which runs finished.</summary>
 public partial class RoutesTests
 {
     private const string FeedRuns = "https://github.com/jay-withers/observability/actions/runs/";
@@ -23,7 +18,6 @@ public partial class RoutesTests
             ("Fixable", false),
             ("RunUrl", run));
 
-    /// <summary>Exactly these rows for the feed, these lines for ZAP.</summary>
     private static FakeSource RawSecurity(List<Row> vulns, List<Row>? scans = null) => new()
     {
         Rows = (kql, _) => kql.Contains("scan_finished", StringComparison.Ordinal) ? scans ?? []
@@ -46,8 +40,6 @@ public partial class RoutesTests
             })));
 
     private static string Dast(string html) => html[html.IndexOf("id=\"dast\"", StringComparison.Ordinal)..];
-
-    // --- not scanned -----------------------------------------------------------
 
     [Fact]
     public async Task Round2_a_repo_with_no_scanning_reads_not_scanned_everywhere_never_clean()
@@ -95,8 +87,6 @@ public partial class RoutesTests
         Assert.Contains("2 not scanned", tile, StringComparison.Ordinal);
         Assert.DoesNotContain("badge sev-clean", tile, StringComparison.Ordinal);
     }
-
-    // --- an unfinished run ---------------------------------------------------------
 
     [Fact]
     public async Task Round2_an_unfinished_run_is_skipped_with_a_banner_on_every_surface()
@@ -215,8 +205,6 @@ public partial class RoutesTests
         Assert.DoesNotContain("CVE-FOREIGN", page, StringComparison.Ordinal);
     }
 
-    // --- case-insensitive repo URLs ---------------------------------------------------
-
     [Theory]
     [InlineData("/security/BRAVO")]
     [InlineData("/security/Bravo?days=30")]
@@ -250,8 +238,6 @@ public partial class RoutesTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // --- no feed data -------------------------------------------------------------------
-
     [Fact]
     public async Task Round2_with_no_feed_data_the_repo_page_is_a_message_and_home_is_not_all_clear()
     {
@@ -268,8 +254,6 @@ public partial class RoutesTests
         Assert.DoesNotContain("badge sev-clean", tile, StringComparison.Ordinal);
         Assert.DoesNotContain("No findings", tile, StringComparison.Ordinal);
     }
-
-    // --- ZAP ------------------------------------------------------------------------------
 
     [Fact]
     public async Task Round2_a_failed_zap_scan_shows_as_scan_error()
@@ -326,8 +310,6 @@ public partial class RoutesTests
         Assert.Contains("caj-sectest-prod-zap", kql, StringComparison.Ordinal);
         Assert.DoesNotContain("-dev-", kql, StringComparison.Ordinal);
     }
-
-    // --- demo ------------------------------------------------------------------------------
 
     [Fact]
     public async Task Round2_demo_shows_the_new_states()

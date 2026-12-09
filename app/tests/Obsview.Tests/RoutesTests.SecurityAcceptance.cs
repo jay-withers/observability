@@ -4,12 +4,6 @@ using System.Text.RegularExpressions;
 
 namespace Obsview.Tests;
 
-/// <summary>
-/// The Security area as the request and its acceptance criteria describe it,
-/// through the routes only: tiles per repo worst first, a per-repo page,
-/// waivers apart, ZAP per app, the feed's health on Platform, the passcode,
-/// graceful failure, safe links and demo data.
-/// </summary>
 public partial class RoutesTests
 {
     private const string SecNow = "2026-12-02T12:00:00Z";
@@ -65,11 +59,6 @@ public partial class RoutesTests
                 ["over_threshold"] = high > 0,
             })));
 
-    /// <summary>
-    /// Vulnerability rows for the feed's query and scan lines for ZAP's;
-    /// nothing else. Each run the rows name is closed with its run-complete
-    /// row, as the feed does when every chunk posts.
-    /// </summary>
     private static FakeSource SecuritySource(List<Row> vulns, List<Row>? scans = null)
     {
         var complete = VulnerabilitiesTests.Complete(vulns);
@@ -90,7 +79,6 @@ public partial class RoutesTests
     private static string HomeSecurityTile(string html) =>
         Tiles(html).Single(t => t.Contains("href=\"/security?", StringComparison.Ordinal));
 
-    /// <summary>The page between the open-findings heading and the waivers heading.</summary>
     private static string OpenSection(string html)
     {
         var start = html.IndexOf("id=\"findings\"", StringComparison.Ordinal);
@@ -105,8 +93,6 @@ public partial class RoutesTests
         Assert.True(start >= 0, "no accepted-waivers section");
         return html[start..];
     }
-
-    // --- navigation and sign-in --------------------------------------------
 
     [Fact]
     public async Task Acceptance_security_is_in_the_header_of_every_page()
@@ -157,8 +143,6 @@ public partial class RoutesTests
         using var response = await Get(client, "/security");
         Assert.Equal(HttpStatusCode.SeeOther, response.StatusCode);
     }
-
-    // --- the index: a tile per repo, worst first ---------------------------
 
     [Fact]
     public async Task Acceptance_repo_tiles_are_worst_first_and_clean_repos_are_shown_as_clean()
@@ -222,8 +206,6 @@ public partial class RoutesTests
         Assert.Contains("<div class=\"value\">2</div>", home, StringComparison.Ordinal);
     }
 
-    // --- waivers -------------------------------------------------------------
-
     [Fact]
     public async Task Acceptance_waivers_never_count_as_open_or_make_a_tile_look_worse()
     {
@@ -285,8 +267,6 @@ public partial class RoutesTests
         Assert.Contains("(1 with no reason)", RepoTile(await Text(client, "/security"), "tf"), StringComparison.Ordinal);
     }
 
-    // --- the per-repo page -----------------------------------------------------
-
     [Fact]
     public async Task Acceptance_repo_page_lists_each_finding_with_every_column()
     {
@@ -311,7 +291,6 @@ public partial class RoutesTests
 
         var body = Regex.Matches(open, "<tr>.*?</tr>", RegexOptions.Singleline).Select(m => m.Value).Skip(1).ToList();
         Assert.Equal(3, body.Count);
-        // Worst first.
         Assert.Contains("CVE-2026-31337", body[0], StringComparison.Ordinal);
         Assert.Contains("GHSA-aaaa-bbbb-cccc", body[1], StringComparison.Ordinal);
         Assert.Contains("js/reflected-xss", body[2], StringComparison.Ordinal);
@@ -362,8 +341,6 @@ public partial class RoutesTests
         using var gone = await Get(client, "/security/archived");
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
-
-    // --- safe output ---------------------------------------------------------
 
     [Theory]
     [InlineData("https://evil.example/alert")]
@@ -433,8 +410,6 @@ public partial class RoutesTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // --- graceful degradation -----------------------------------------------
-
     [Fact]
     public async Task Acceptance_failed_queries_degrade_on_every_security_surface()
     {
@@ -501,8 +476,6 @@ public partial class RoutesTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    // --- ZAP -------------------------------------------------------------------
-
     [Fact]
     public async Task Acceptance_zap_results_are_shown_per_scanned_app()
     {
@@ -537,8 +510,6 @@ public partial class RoutesTests
         Assert.Contains($"scan {status}", dast, StringComparison.Ordinal);
         Assert.DoesNotContain("no alerts", dast, StringComparison.Ordinal);
     }
-
-    // --- the feed's health on Platform ---------------------------------------
 
     [Fact]
     public async Task Acceptance_a_failed_feed_is_a_problem_on_platform()
@@ -576,8 +547,6 @@ public partial class RoutesTests
         Assert.DoesNotContain("All clear", html, StringComparison.Ordinal);
         Assert.Contains("Vulnerability feed", html, StringComparison.Ordinal);
     }
-
-    // --- demo data shows all of the above -------------------------------------
 
     [Fact]
     public async Task Acceptance_demo_shows_every_source_waivers_clean_repos_and_zap()
@@ -620,8 +589,6 @@ public partial class RoutesTests
         using var client = await app.SignedIn();
         Assert.Contains("Vulnerability feed", await Text(client, "/platform"), StringComparison.Ordinal);
     }
-
-    // --- from the diff -----------------------------------------------------------
 
     [Fact]
     public async Task Diff_a_finding_with_no_severity_reads_unknown_and_still_outranks_clean()

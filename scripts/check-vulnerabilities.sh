@@ -1,44 +1,8 @@
 #!/usr/bin/env bash
-# Reads every repository's open security findings from GitHub, and its
-# accepted checkov skips, and prints them as Vulnerabilities_CL rows in a JSON
-# array, for schedule-vulnerabilities.yml to post:
-#
+# Prints every repo's open security findings and checkov skips as Vulnerabilities_CL rows:
 #   check-vulnerabilities.sh <owner> [run-url]
-#
-# Per repository (`gh repo list`, archived ones left out; an empty list fails
-# the run rather than reading every repo as clean):
-#
-#   - Code scanning's open alerts (Trivy, CodeQL, any other tool), one row
-#     each. Severity is the rule's security severity when it has one (Trivy's
-#     CVEs and CodeQL's security queries do), else its plain one, which for a
-#     quality alert says nothing about risk: error low, warning and note
-#     note. Trivy's message names the package and any fixed version, so a
-#     Trivy row says whether a fix exists; for other tools Fixable is false.
-#   - Dependabot's open alerts, one row each (moderate is read as medium).
-#   - checkov's skips, State `accepted` and Severity `waived`, one row per
-#     skip: inline `checkov:skip=` comments in *.tf, Dockerfile* and YAML,
-#     `skip-check` in .checkov.yaml/.yml, and `--skip-check` in
-#     scripts/checkov*.sh and .pre-commit-config.yaml. Only skips: the
-#     pre-commit gate blocks any other failing check from merging, so a skip
-#     is the only way a checkov finding reaches main. Read from a shallow
-#     clone of the default branch.
-#   - A repo with no rows at all gets one Tool `none` row, so a clean repo
-#     reads differently from one the feed never reached. One where code
-#     scanning and Dependabot are both off gets a Tool `unscanned` row.
-#
-# Code scanning answers 404 "no analysis found" where nothing has been
-# analysed, and 403 when Advanced Security is off; Dependabot 403 when its
-# alerts are disabled. Only those answers skip a source for the repo (and say
-# so on stderr). Any other failure fails the run.
-#
-# The last row is Tool `run-complete`, Repo empty: post-ops-events.sh posts
-# chunks in order and stops at the first refused, so it lands only if every
-# row before it did, and readers take only a run that has it.
-#
-# Needs GH_TOKEN with read access to metadata, contents, code scanning alerts
-# and Dependabot alerts on every repo: the workflow mints one from the
-# jay-withers-security-feed GitHub App. The token goes to git only in its
-# environment, and is masked out of any error git prints.
+# A repo with no rows gets a `none` row, so clean reads apart from never reached.
+# Only "no analysis"/"feature off" answers skip a source; any other failure fails the run.
 set -euo pipefail
 # A failure inside $(...) fails the run, not just the substitution.
 shopt -s inherit_errexit
@@ -58,12 +22,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/github-feed.sh"
 repos="$(list_repos)"
 
 # The jq that reads one file's checkov skips, as {path, line, id, reason}.
-# $mode `inline`: `checkov:skip=CKV_X: reason` comments (Terraform, Dockerfile,
-# YAML). $mode `config`: the IDs on a skip-check line and on the list items
-# under it, with the line's own comment as the reason, else the first
-# whole-line comment naming that exact ID. A reason carries on over the
-# whole-line comments straight after it (up to one naming another skip), and
-# is cut at 300 characters.
 read -r -d '' skips_jq <<'JQ' || true
 def ckv: "CKV2?_[A-Z0-9_]+";
 def names($id): test("(^|[^A-Za-z0-9_])" + $id + "([^A-Za-z0-9_]|$)");
@@ -101,8 +59,7 @@ def names($id): test("(^|[^A-Za-z0-9_])" + $id + "([^A-Za-z0-9_]|$)");
   end
 JQ
 
-# skips <repo>: every checkov skip on the default branch, as {sha, skips}.
-# A symlink, to a file or a directory, is never followed out of the clone.
+# A symlink is never followed out of the clone.
 skips() {
   local dir="$work/clone/$1" sha f
   rm -rf "$dir"
@@ -124,9 +81,7 @@ skips() {
 }
 
 for r in $repos; do
-  # Each source goes to jq as a file, never on its command line: one repo's
-  # alerts can pass Linux's 128 KB limit on a single argument
-  # (MAX_ARG_STRLEN), which fails the exec with "Argument list too long".
+  # Files, not arguments: one repo's alerts can pass Linux's 128 KB single-argument limit.
   alerts "$r" code-scanning state=open >"$work/code.json"
   alerts "$r" dependabot state=open >"$work/deps.json"
   skips "$r" >"$work/waived.json"
@@ -185,8 +140,7 @@ for r in $repos; do
       elif length == 0 then [{Tool: "none"} | row] else . end' >>"$work/rows.jsonl"
 done
 
-# The run's last row: posted only if every chunk before it was, so a reader
-# takes a run with this row as complete and passes over one without.
+# Readers take only a run with this row as complete.
 jq -cn --arg time "$time" --arg run "$run_url" '[{TimeGenerated: $time, Repo: "", Tool: "run-complete",
   Severity: "", State: "", RuleId: "", CveId: "", Package: "", Fixable: false, Location: "", Summary: "",
   AlertUrl: "", CreatedAt: null, RunUrl: $run}]' >>"$work/rows.jsonl"

@@ -198,11 +198,7 @@ public class VulnerabilitiesTests
     public void Only_a_trivy_finding_with_no_fix_is_waiting_upstream(string tool, bool fixable, bool waiting) =>
         Assert.Equal(waiting, Build(Row("health", tool, "high", fixable: fixable, cve: "CVE-2026-1")).Repos.Single().Open.Single().WaitingUpstream);
 
-    /// <summary>
-    /// Trivy's secret and misconfiguration findings have no fixed version
-    /// either, but no CVE: a key baked into an image is to act on, never
-    /// waiting upstream.
-    /// </summary>
+    /// <summary>A secret baked into an image has no fixed version either, but is to act on.</summary>
     [Fact]
     public void A_trivy_finding_with_no_cve_is_actionable_not_waiting()
     {
@@ -375,8 +371,6 @@ public class VulnerabilitiesTests
     [InlineData("", false)]
     public void Only_github_urls_are_links(string url, bool linked) =>
         Assert.Equal(linked ? url : null, Vulnerabilities.SafeLink(url));
-
-    // --- DAST -----------------------------------------------------------------
 
     private static Row Scan(string target, double hoursAgo, string profile = "passive", string risks = """{"Informational":1,"Low":0,"Medium":0,"High":0}""", string status = "completed", string job = "caj-sectest-dev-zap") =>
         R.Of(("TimeGenerated", Now.AddHours(-hoursAgo)), ("Job", job), ("Log_s",

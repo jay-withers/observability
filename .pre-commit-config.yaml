@@ -15,9 +15,7 @@ repos:
         args: ["--allow-multiple-documents"]
 
       - id: end-of-file-fixer
-        # NuGet writes packages.lock.json with no final newline and rewrites
-        # it on every restore, so a fixed one would fail dotnet.yml's locked
-        # check (app/).
+        # NuGet rewrites it without a final newline, which would fail the locked check.
         exclude: (^|/)packages\.lock\.json$
 
       - id: trailing-whitespace
@@ -62,16 +60,12 @@ repos:
   - repo: https://github.com/hadolint/hadolint
     rev: 2eece55955ced00200be9729e9728cb7dacca505 # frozen: v2.15.1
     hooks:
-      # The hadolint binary comes from mise.toml, so linting needs no Docker
-      # daemon (and works inside Claude Code's Bash sandbox).
+      # From mise.toml, so linting needs no Docker daemon.
       - id: hadolint
 
   - repo: local
     hooks:
-      # The check scripts' tests, the same run as `make test`. Here because
-      # `pre-commit / Pre-commit` is already required: a PR that breaks a
-      # check fails it, with no workflow of its own to add and require. Bash
-      # and jq only, both on the runner.
+      # Here because `pre-commit / Pre-commit` is already required.
       - id: script-tests
         name: Test the check scripts
         description: Runs tests/run.sh, which exercises scripts/check-*.sh and post-ops-events.sh against stubs.
@@ -88,12 +82,7 @@ repos:
         pass_filenames: false
         files: \.tf$
 
-      # Replace TFLint/Checkov's upstream hooks entirely rather than adding a
-      # fixed entry per environment: these discover terraform/environments/*.tfvars
-      # at runtime, so a new environment's tfvars is covered automatically —
-      # no pre-commit config change needed — and rules that depend on concrete
-      # variable values (naming, tags, region-specific checks) are evaluated
-      # against what each environment actually deploys, not unresolved variables.
+      # These find terraform/environments/*.tfvars at runtime, so a new environment is covered automatically.
       - id: tflint-per-env
         name: TFLint (per environment)
         description: Runs tflint against terraform/ once per terraform/environments/*.tfvars file.

@@ -2,77 +2,41 @@ using System.Globalization;
 
 namespace Obsview;
 
-/// <summary>
-/// Configuration, read from the environment (and locally from <c>.env</c>).
-/// Every name is the one <c>make deploy</c> sets, so the deployment needs no
-/// change for the .NET app. Anything here except the passcode is safe in a
-/// log line; the passcode reaches the container as the Container Apps secret
-/// <c>passcode</c>, mapped to <c>APP_PASSCODE</c>. There is no Key Vault by
-/// decision (CLAUDE.md).
-/// </summary>
+/// <summary>Every name is the one <c>make deploy</c> sets. Anything here but the passcode is safe in a log line.</summary>
 public sealed record Settings
 {
-    /// <summary>
-    /// Which <c>Environment</c> value the tables are filtered to. It goes
-    /// into KQL, so it is held to a plain slug rather than escaped at every use.
-    /// </summary>
+    /// <summary>Goes into KQL, so it is held to a plain slug rather than escaped at every use.</summary>
     public string Environment { get; init; } = "dev";
 
-    /// <summary>
-    /// The Log Analytics workspace's customer ID (a GUID), not its resource
-    /// ID. Empty means "no Azure": the app serves demo data, under a banner.
-    /// </summary>
+    /// <summary>The workspace's customer ID, not its resource ID. Empty means demo data.</summary>
     public string WorkspaceId { get; init; } = "";
 
-    /// <summary>
-    /// The user-assigned identity's client id. Empty locally, which is the
-    /// signal to fall back to DefaultAzureCredential (your <c>az login</c>).
-    /// </summary>
+    /// <summary>Empty locally, which falls back to DefaultAzureCredential.</summary>
     public string AzureClientId { get; init; } = "";
 
-    /// <summary>Serve generated data even with a workspace configured.</summary>
     public bool Demo { get; init; }
 
-    /// <summary>
-    /// The monthly budget the costs views measure against: the Visual Studio
-    /// subscription's credit, in the cost feed's currency.
-    /// </summary>
+    /// <summary>The Visual Studio subscription's credit.</summary>
     public double Budget { get; init; } = 150.0;
 
-    /// <summary>
-    /// Query results are kept this long. The tables are written by daily jobs
-    /// and by deploys, so five minutes stale costs nothing and makes every
-    /// open after the first instant.
-    /// </summary>
+    /// <summary>The tables are written daily and on deploy, so five minutes stale costs nothing.</summary>
     public int CacheTtlSeconds { get; init; } = 300;
 
-    /// <summary>
-    /// Where the vendored chart library lives. The image puts it at
-    /// /app/vendor; locally <c>make app-vendor</c> fetches it into app/vendor.
-    /// </summary>
     public string VendorDir { get; init; } = "vendor";
 
     /// <summary>The gate defaults on, so forgetting to configure it fails closed.</summary>
     public bool RequirePasscode { get; init; } = true;
 
-    /// <summary>
-    /// Signs the session cookie. Unset means it is derived from the passcode,
-    /// so a deploy or a new replica does not log anyone out.
-    /// </summary>
+    /// <summary>Unset means it is derived from the passcode, so a new replica does not log anyone out.</summary>
     public string CookieSecret { get; init; } = "";
 
     public int CookieMaxAgeSeconds { get; init; } = 60 * 60 * 24 * 30;
 
-    /// <summary>The passcode, or empty when none is configured (nobody signs in).</summary>
     public string Passcode { get; init; } = "";
 
     public bool UseDemo => Demo || string.IsNullOrEmpty(WorkspaceId);
 
-    /// <summary>
-    /// Settings from configuration: environment variables, then <c>.env</c>
-    /// (see <see cref="DotEnv"/>). A malformed value fails at start-up rather
-    /// than reading as a default.
-    /// </summary>
+    /// <summary>A malformed value fails at start-up rather than reading as a default.</summary>
     public static Settings From(IConfiguration config)
     {
         ArgumentNullException.ThrowIfNull(config);
@@ -128,12 +92,7 @@ public sealed record Settings
     }
 }
 
-/// <summary>
-/// Reads <c>KEY=value</c> lines from a <c>.env</c> file, for a local run.
-/// Lower priority than the environment, so a real variable always wins.
-/// Blank lines and <c>#</c> comments are skipped; one pair of matching quotes
-/// round a value is removed.
-/// </summary>
+/// <summary>A real environment variable always wins over <c>.env</c>.</summary>
 public static class DotEnv
 {
     public static Dictionary<string, string?> Read(string path)

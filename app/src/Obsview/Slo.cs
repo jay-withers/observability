@@ -9,7 +9,6 @@ public sealed record HttpHour(DateTimeOffset When, string Workload, long Total, 
 
 public sealed record JobRun(DateTimeOffset When, string Job, bool Ok);
 
-/// <summary>One SLI over the window: its ratio, error budget, burn rates and burn-down.</summary>
 public sealed record Sli(
     Objective Objective,
     string Status,
@@ -30,7 +29,6 @@ public sealed record Sli(
     public IReadOnlyList<object?[]> Points => Burndown ?? [];
 }
 
-/// <summary>One app's SLOs: its tile on /slo, and its page.</summary>
 public sealed record SloReport(string Slug, string Title, IReadOnlyList<Sli> Slis)
 {
     public string Status => Slo.Worst(Slis.Select(s => s.Status));
@@ -40,7 +38,6 @@ public sealed record SloReport(string Slug, string Title, IReadOnlyList<Sli> Sli
     /// <summary>The SLIs with events in the window, or whose query failed.</summary>
     public IReadOnlyList<Sli> Measured => [.. Slis.Where(s => s.Status != "no-data")];
 
-    /// <summary>The SLI with the least budget left: the tile's headline.</summary>
     public Sli? LeastBudget
     {
         get
@@ -60,25 +57,9 @@ public sealed record SloCharts(IReadOnlyDictionary<string, Burndown> Burndown);
 public sealed record Burndown(string Title, IReadOnlyList<object?[]> Points);
 
 /// <summary>
-/// Service level objectives: each app's SLIs against a target, over 28 days.
-/// An SLI is always good events over valid events, so every objective has the
-/// same arithmetic and the same error budget:
-/// availability (requests the ingress answered without a 5xx, from
-/// <c>ContainerAppHTTPLogs</c>; a cold start's Envoy 503 counts against it),
-/// latency (requests answered within <see cref="LatencyMs"/>, of those with a
-/// duration logged), job runs (executions that completed, of those that
-/// finished, from <c>ContainerAppSystemLogs_CL</c>) and deploys (deploys that
-/// succeeded).
-///
-/// The window is a rolling <see cref="WindowDays"/> whole UTC days, today the
-/// last, whatever the page's range: 28 days stays inside the workspace's
-/// 30-day retention for the Container Apps logs. The error budget is the bad
-/// events the target allows, <c>(1 - target) * valid</c>; what is left of it
-/// is <c>1 - bad / allowed</c>, negative once spent. Status reads only that.
-/// Burn rates (1 being exactly on budget) are shown, not alerted on: with a
-/// few hundred requests a day one 5xx moves a day's rate a lot, and alerting
-/// stays in Azure Monitor. The queries count in KQL by hour and workload, and
-/// by job execution; every ratio and budget is computed here.
+/// Every SLI is good over valid events, over <see cref="WindowDays"/> whole UTC days: 28 stays inside
+/// the 30-day retention for the Container Apps logs. Burn rates are shown, not alerted on: with a few
+/// hundred requests a day one 5xx moves a day's rate a lot.
 /// </summary>
 public static class Slo
 {
@@ -86,10 +67,7 @@ public static class Slo
 
     public static readonly TimeSpan Window = TimeSpan.FromDays(WindowDays);
 
-    /// <summary>
-    /// A request answered within this many milliseconds is fast. Written into
-    /// the KQL as a literal; a test keeps the two in step.
-    /// </summary>
+    /// <summary>Written into the KQL as a literal; a test keeps the two in step.</summary>
     public const int LatencyMs = 1000;
 
     /// <summary>Less than this fraction of the budget left is "at risk".</summary>
@@ -106,12 +84,7 @@ public static class Slo
             by Hour = bin(TimeGenerated, 1h), Workload = ContainerAppName
         """;
 
-    /// <summary>
-    /// One row per job execution: when it started, and whether it completed
-    /// or failed. <c>Started</c> is the create event's time, null for a run
-    /// created before the window, which <see cref="ParseJobs"/> leaves out: a
-    /// run counts in the window it began.
-    /// </summary>
+    /// <summary>A run created before the window has no <c>Started</c> and is left out: a run counts in the window it began.</summary>
     public const string JobsKql = """
         union isfuzzy=true ContainerAppSystemLogs_CL,
             (datatable(TimeGenerated: datetime, JobName_s: string, ExecutionName_s: string,
@@ -181,8 +154,7 @@ public static class Slo
                 continue;
             }
 
-            // Failed wins: a run that completed on a retry after a crash still
-            // completed, but one past its backoff limit did not.
+            // Failed wins: a run that completed on a retry still completed, but one past its backoff limit did not.
             runs.Add(new JobRun(when, row.Text("Job"), failed == 0));
         }
 
@@ -213,11 +185,7 @@ public static class Slo
         _ => "ok",
     };
 
-    /// <summary>
-    /// The window is whole UTC days, today the last: its first midnight. So
-    /// the burn-down's days hold exactly the events the totals count, and an
-    /// hourly bin is never cut in two at the start.
-    /// </summary>
+    /// <summary>Whole days, so the burn-down holds exactly the events the totals count and an hourly bin is never cut in two.</summary>
     public static DateTimeOffset WindowStart(DateTimeOffset now) => Times.Midnight(Times.Day(now).AddDays(-(WindowDays - 1)));
 
     private static DateTimeOffset Hour(DateTimeOffset when)
@@ -243,7 +211,6 @@ public static class Slo
         // Rounded, so a budget spent exactly reads 0 rather than a hair either side.
         double? budgetLeft = total == 0 ? null : Math.Round(1 - ((total - good) / allowed), 9, MidpointRounding.ToEven);
 
-        // A day per row, oldest first, the last being today (so far).
         var today = Times.Day(now);
         var days = Enumerable.Range(0, WindowDays).Select(n => today.AddDays(-(WindowDays - 1 - n))).ToList();
         var perDay = days.ToDictionary(d => d, _ => new long[2]);
@@ -281,10 +248,7 @@ public static class Slo
             burndown);
     }
 
-    /// <summary>
-    /// A ratio as a percentage with the decimals a nines target needs (two at
-    /// 99% and up), truncated rather than rounded, so a miss never reads as 100%.
-    /// </summary>
+    /// <summary>Truncated rather than rounded, so a miss never reads as 100%.</summary>
     public static string FormatRatio(double? ratio)
     {
         if (ratio is not { } r)
@@ -298,11 +262,7 @@ public static class Slo
         return Fmt.Fixed(value, digits).TrimEnd('0').TrimEnd('.') + "%";
     }
 
-    /// <summary>
-    /// How much of a budget is left, or overspent (the caller says which),
-    /// truncated towards zero so it never reads as more than it is: one
-    /// decimal under 1%, and never 0% unless it is exactly 0.
-    /// </summary>
+    /// <summary>Truncated towards zero so it never reads as more than it is; never 0% unless it is exactly 0.</summary>
     public static string FormatBudget(double left)
     {
         var value = Math.Abs(100 * left);
@@ -320,7 +280,6 @@ public static class Slo
         return Statuses.FirstOrDefault(present.Contains) ?? "no-data";
     }
 
-    /// <summary>How many apps are in each status, for the home tile.</summary>
     public static Dictionary<string, int> Tally(IEnumerable<SloReport> reports)
     {
         var tally = Statuses.ToDictionary(s => s, _ => 0, StringComparer.Ordinal);

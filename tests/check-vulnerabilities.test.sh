@@ -1,18 +1,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154 # tmp, out, err, status: set by lib.sh's setup and run
-# scripts/check-vulnerabilities.sh against a stubbed `gh` (the repo list and
-# the alerts API) and `git` (the clone, from a fixture directory per repo).
-
 vulns=("$ROOT/scripts/check-vulnerabilities.sh" jay-withers https://run.example/1)
 
-# stub_github <repo>...: `gh repo list` names the repos; `gh api` answers each
-# repos/jay-withers/<repo>/<kind>/alerts with $tmp/gh/<repo>/<kind>.json
-# (printed as is, so two arrays are two pages), or, with
-# $tmp/gh/<repo>/<kind>.status ("<code> <message>"), fails as gh does: the
-# message and code on stderr. No file at all is an empty page. `git clone`
-# copies $tmp/src/<repo> (an empty repo when missing), keeps the
-# .git/config real git would write (the URL it was given) in
-# $tmp/git-configs, and its auth header in $tmp/git-auth; HEAD is abc123.
+# stub_github <repo>...: `gh api` answers $tmp/gh/<repo>/<kind>.json (or fails with its .status); `git clone` copies $tmp/src/<repo>.
 stub_github() {
   export GH_TOKEN=ghs_secret-token
   jq -cn '$ARGS.positional | map({name: .})' --args "$@" >"$tmp/repos.json"
@@ -52,8 +42,6 @@ exit 1
 SH
 }
 
-# A Trivy image alert (its message names the package and fixed version), a
-# CodeQL note, and a rule with only a plain severity.
 code_alerts() {
   cat <<'JSON'
 [{"tool": {"name": "Trivy"}, "html_url": "https://github.com/jay-withers/health/security/code-scanning/1",
@@ -85,12 +73,10 @@ dependabot_alerts() {
 JSON
 }
 
-# rows: the last run's stdout without its run-complete row.
 rows() {
   jq -c 'map(select(.Tool != "run-complete"))' <<<"$out"
 }
 
-# rfield <jq-filter>: field, over rows.
 rfield() {
   jq -r "$1" <<<"$(rows)"
 }
@@ -159,7 +145,6 @@ test_vulns_every_row_shares_the_run() {
   assert_eq "$(field '[.[] | keys | join(",")] | unique | length')" 1 "every row has the same columns"
 }
 
-# GitHub's own "this is off" answers skip that source for the repo.
 test_vulns_a_disabled_source_is_skipped() {
   stub_github health finances
   mkdir -p "$tmp/gh/health" "$tmp/gh/finances"
@@ -173,7 +158,6 @@ test_vulns_a_disabled_source_is_skipped() {
   assert_eq "$(rfield '[.[] | "\(.Repo):\(.Tool)"] | join(",")')" "finances:none,health:none" "one source left: read as no findings"
 }
 
-# Both off: nothing was scanned, which is not clean.
 test_vulns_both_sources_off_is_unscanned() {
   stub_github health
   mkdir -p "$tmp/gh/health"
@@ -185,8 +169,7 @@ test_vulns_both_sources_off_is_unscanned() {
   assert_eq "$(rfield '[.[] | .Tool] | join(",")')" unscanned "unscanned, not none"
 }
 
-# Any other 403 (the App lacks a permission, a rate limit) or 404 fails the
-# run: read as "off", it would hide every finding behind a clean tile.
+# Read as "off", any other 403 or 404 would hide every finding behind a clean tile.
 test_vulns_other_403s_fail_the_run() {
   local message
   for message in "403 Resource not accessible by integration" "403 API rate limit exceeded" "404 Not Found"; do
@@ -282,8 +265,6 @@ test_vulns_never_prints_the_token() {
   [[ "$err$out" != *ghs_secret-token* && "$err$out" != *"$auth"* ]] || fail "the token was printed: $err"
 }
 
-# The token reaches git in its environment only: never in its arguments, and
-# so never in the URL the clone's .git/config keeps.
 test_vulns_the_token_is_not_in_the_clone() {
   stub_github health
 
@@ -295,8 +276,6 @@ test_vulns_the_token_is_not_in_the_clone() {
     "http.https://github.com/.extraHeader=Authorization: basic $(printf 'x-access-token:ghs_secret-token' | base64 | tr -d '\n')" "auth header"
 }
 
-# The run ends with one run-complete row, Repo empty, the run's time and URL:
-# post-ops-events posts it last, so it lands only if every row before did.
 test_vulns_the_run_ends_with_a_sentinel() {
   stub_github health finances
 
@@ -308,7 +287,6 @@ test_vulns_the_run_ends_with_a_sentinel() {
   assert_contains "$err" "2 repo(s): 0 critical" "the summary leaves it out"
 }
 
-# The summary goes to stderr before the JSON, never into it.
 test_vulns_stdout_is_only_the_json() {
   stub_github health
 
@@ -318,8 +296,6 @@ test_vulns_stdout_is_only_the_json() {
   assert_contains "$err" "1 repo(s):" stderr
 }
 
-# A CodeQL quality alert has no security severity, and its plain one says
-# nothing about risk: error reads low. A security query keeps its own.
 test_vulns_codeql_quality_alerts_are_not_high() {
   stub_github health
   mkdir -p "$tmp/gh/health"
@@ -337,8 +313,6 @@ JSON
   assert_eq "$(rfield '[.[] | "\(.RuleId)=\(.Severity)"] | join(",")')" "cs/quality-error=low,cs/sql-injection=high" severities
 }
 
-# Inline skips are read from Dockerfiles and YAML (Kubernetes, GitHub
-# Actions) as well as Terraform.
 test_vulns_inline_skips_in_dockerfiles_and_yaml() {
   stub_github health
   local src="$tmp/src/health"
@@ -353,8 +327,6 @@ test_vulns_inline_skips_in_dockerfiles_and_yaml() {
     "CKV_DOCKER_2@app/Dockerfile:2,CKV_GHA_7@k8s/wf.yml:2,CKV_K8S_8@k8s/pod.yaml:2" "every inline skip"
 }
 
-# A reason over several comment lines is one line, up to the next skip, and
-# cut at 300 characters.
 test_vulns_a_reason_carries_on_over_comment_lines() {
   stub_github health
   local src="$tmp/src/health"
@@ -382,8 +354,6 @@ TF
   assert_eq "$(rfield '.[] | select(.RuleId == "CKV_TF_1") | .Summary | length')" 300 "capped"
 }
 
-# A symlink in the clone, to a file or a directory, is never followed out of
-# it: a repo can't make the feed read files elsewhere on the runner.
 test_vulns_symlinks_are_not_followed() {
   stub_github health
   local src="$tmp/src/health" outside="$tmp/outside"
@@ -401,9 +371,7 @@ test_vulns_symlinks_are_not_followed() {
   assert_eq "$(rfield '[.[] | .Tool] | join(",")')" none "nothing read through a link"
 }
 
-# One repo's alerts can be far over Linux's 128 KB limit on a single
-# argument (MAX_ARG_STRLEN): the first real run died with "Argument list too
-# long" passing them to jq on its command line. Every source goes in by file.
+# The first real run died with "Argument list too long" passing alerts to jq as an argument.
 test_vulns_a_repo_with_more_than_128kb_of_alerts() {
   stub_github health
   mkdir -p "$tmp/gh/health"
@@ -430,9 +398,6 @@ test_vulns_a_repo_with_more_than_128kb_of_alerts() {
   assert_eq "$(rfield '[.[] | select(.Tool == "checkov")] | length')" 1500 "every skip"
 }
 
-# The summary counts what obsview's Security page does: a Trivy CVE with no
-# fixed version is waiting upstream; a Trivy secret, which has no fixed version
-# either, and every other tool's finding are to act on.
 test_vulns_summary_splits_waiting_upstream() {
   local rows
   rows="$(jq -cn '

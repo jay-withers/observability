@@ -1,51 +1,9 @@
 #!/usr/bin/env bash
-# Works out whether every Container Apps job on the shared environment is
-# still running on schedule, and prints one OpsEvents_CL `heartbeat` row per
-# job as a JSON array, for schedule-heartbeats.yml to post:
-#
+# Prints one OpsEvents_CL `heartbeat` row per Container Apps job, daily check and the deploy feed:
 #   check-heartbeats.sh <workspace-customer-id> <subscription-id> [run-url]
-#
-# No job list to maintain: each job's cadence is learned from 30 days of
-# ContainerAppSystemLogs_CL. A job is `overdue` when its last successful run
-# (Reason `Completed`) is older than 1.5x its longest gap between starts
-# (Reason `SuccessfulCreate`), with a 2-hour floor for jobs that run every few
-# minutes. Checked against real data on 2026-10-31: all 16 live jobs `ok`,
-# from market-agent's 5-minute syncs to security-testing's irregular scans.
-#
-# Trade-offs, stated:
-#   - A job is covered once it has completed twice. One renamed or never
-#     successful, like the old `caj-*-dev` names from early October, is
-#     ignored rather than reported overdue for a month.
-#   - An irregular job is caught only after its longest normal gap, 1.5x.
-#   - A deliberately deleted job reads `removed`, not `overdue`, until it
-#     ages out of the 30 days: the jobs that still exist are listed from
-#     Resource Graph first. It still gets a row, rather than none, so its
-#     latest row stops being the last `overdue` one and the alert clears (the
-#     same reason the session check posts `ok` rows). An empty list fails the
-#     run instead of marking every job `removed`.
-#
-# Also one `heartbeat` row for Deployments_CL itself, `overdue` after 14 days
-# with no deploy at all, so a broken deploy event can't pass for a quiet week.
-#
-# And one `heartbeat` row per daily check that writes OpsEvents_CL itself
-# (every root's drift, plus cost-feed, vuln-feed, delivery-feed, expiry and session here), `overdue`
-# when its newest row is over 36 hours old. A run that dies before it can post
-# (a failed login, a broken checkout) otherwise leaves nothing behind but a red
-# run: ops_events_silent can't see it while these daily rows keep coming.
-# Drift is tracked per root (`repo/directory`). A root whose repo no longer
-# exists under that name (renamed, archived or deleted: gym-log/terraform
-# after the rename to health) reads `removed`, as a deleted job does, until it
-# ages out of the 30 days; the live repos are listed with `gh repo list`
-# first, and an empty list fails the run. A root whose drift check is removed
-# from a repo that still exists reads `overdue` until then.
-#
-# The workspace is read with `az rest` against the Log Analytics query API,
-# and the live jobs from Resource Graph: the caller's identity needs Reader
-# on the subscription (read on the workspace alone isn't enough). The repos
-# are the owner's in $GITHUB_REPOSITORY_OWNER (jay-withers by default), read
-# with whatever token `gh` has: they are public, so any token will do. A repo
-# made private would be invisible to the workflow's token and its drift root
-# would read `removed`; github-repos makes every repo public.
+# A job's cadence is learned from 30 days of logs: overdue past 1.5x its longest gap (2-hour floor).
+# A deleted job or repo still gets a `removed` row, so its last `overdue` row stops being the latest
+# and the alert clears. Needs Reader on the subscription: read on the workspace alone isn't enough.
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
@@ -66,8 +24,7 @@ if [[ "$live" == "[]" ]]; then
 fi
 
 owner="${GITHUB_REPOSITORY_OWNER:-jay-withers}"
-# A GitHub outage shouldn't cost the job heartbeats: without the list, no
-# drift root reads `removed` (repos_known false), as before the list existed.
+# A GitHub outage shouldn't cost the job heartbeats: without the list, no drift root reads `removed`.
 repos_known=true
 if ! repos="$(gh repo list "$owner" --no-archived --limit 1000 --json name | jq -c '[.[].name]')"; then
   echo "gh repo list $owner failed; no drift root is marked removed this run" >&2

@@ -1,9 +1,6 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154 # owner and work: set by the script that sources this
-# Reading GitHub for the daily feeds, sourced by check-vulnerabilities.sh and
-# check-delivery.sh so a source that is off, a failed call and the token are
-# treated the same in both. The caller sets $owner and $work (a scratch
-# directory), and has GH_TOKEN in its environment.
+# Sourced by the feeds so an off source, a failed call and the token are handled alike.
 
 feed="$(basename "$0" .sh)"
 
@@ -12,8 +9,7 @@ if [[ -z "${GH_TOKEN:-}" ]]; then
   exit 1
 fi
 
-# list_repos: every repository of $owner's but the archived ones. An empty
-# list fails the run, rather than reading every repo as having nothing.
+# An empty list fails the run, rather than reading every repo as having nothing.
 list_repos() {
   local names
   names="$(gh repo list "$owner" --no-archived --limit 1000 --json name | jq -r '.[].name' | sort)"
@@ -24,14 +20,10 @@ list_repos() {
   printf '%s\n' "$names"
 }
 
-# What GitHub answers, with a 403 or 404, when a source is off for a repo.
-# Any other refusal (a permission the App lacks, "Resource not accessible by
-# integration", a rate limit) fails the run.
+# GitHub's answers when a source is off; any other refusal fails the run.
 disabled='no analysis found|Advanced Security must be enabled|Code scanning is not enabled|Dependabot alerts are disabled|Dependabot alerts are not enabled'
 
-# alerts <repo> <code-scanning|dependabot> <filter>: the alerts matching the
-# filter (`state=open`) as one JSON array (every page), or `off` when the
-# source is disabled for the repo.
+# alerts <repo> <code-scanning|dependabot> <filter>: every page as one array, or `off`.
 alerts() {
   local pages
   if pages="$(gh api --paginate "repos/$owner/$1/$2/alerts?$3&per_page=100" 2>"$work/gh-err")"; then
@@ -45,9 +37,7 @@ alerts() {
   fi
 }
 
-# github_git <repo> <git arguments...>: git, signed in to GitHub. The token
-# goes in GIT_CONFIG_* in git's environment, never its arguments or the
-# clone's .git/config, and is masked out of any error git prints.
+# The token goes in GIT_CONFIG_* in git's environment, never its arguments or .git/config.
 github_git() {
   local repo="$1" auth why
   shift

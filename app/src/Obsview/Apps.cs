@@ -1,10 +1,6 @@
 namespace Obsview;
 
-/// <summary>
-/// An app: its slug (the repo name), title, Terraform <c>project_name</c>
-/// prefix, custom domains, whether it serves HTTP, and the names its repo had
-/// before a rename.
-/// </summary>
+/// <summary><c>Prefix</c> is the Terraform <c>project_name</c>, which a rename leaves alone.</summary>
 public sealed record App(string Slug, string Title, string Prefix, IReadOnlyList<string>? Hosts = null, bool Serves = true, IReadOnlyList<string>? Former = null)
 {
     public IReadOnlyList<string> HostNames => Hosts ?? [];
@@ -16,7 +12,6 @@ public sealed record App(string Slug, string Title, string Prefix, IReadOnlyList
 
     public string ResourceGroup => $"rg-{Prefix}-dev";
 
-    /// <summary>A container app or job of this app's, by Container Apps' name.</summary>
     public bool OwnsWorkload(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -24,7 +19,6 @@ public sealed record App(string Slug, string Title, string Prefix, IReadOnlyList
         return lower.StartsWith($"ca-{Prefix}-", StringComparison.Ordinal) || lower.StartsWith($"caj-{Prefix}-", StringComparison.Ordinal);
     }
 
-    /// <summary>A Terraform root (<c>repo/directory</c>) in this app's repo.</summary>
     public bool OwnsRoot(string root)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -35,21 +29,7 @@ public sealed record App(string Slug, string Title, string Prefix, IReadOnlyList
 /// <summary>One app's card on the index. Null figures mean that query failed.</summary>
 public sealed record Summary(App App, int Deploys, double? SuccessPct, Deploy? Last, int? Problems, double? Spend, int? Errors);
 
-/// <summary>
-/// The apps, and how each table's rows are tied to one of them. Each table
-/// names an app its own way, so the tie is explicit here, as
-/// <see cref="Costs.Areas"/> is for resource groups:
-/// <c>Deployments_CL</c> by <c>Repo</c>, the repo name, which is the app's
-/// slug (rows from before a rename carry a former name, which
-/// <see cref="ParseDeploys"/> reads as the slug); <c>OpsEvents_CL</c> drift
-/// rows by root (<c>repo/directory</c>), heartbeats by Container Apps job
-/// (<c>caj-prefix-dev-job</c>) or check (<c>check: drift repo/dir</c>), and
-/// expiry rows by host; <c>Costs_CL</c> by resource group; Container Apps' own
-/// logs by workload name. <c>prefix</c> is the repo's Terraform
-/// <c>project_name</c>, which a rename leaves alone (health's is still
-/// <c>gymlog</c>). Rows no app owns are the platform's: its page is the
-/// complement of every app's.
-/// </summary>
+/// <summary>Each table names an app its own way, so the tie is explicit here. Rows no app owns are the platform's.</summary>
 public static class Apps
 {
     public static readonly IReadOnlyList<App> All =
@@ -69,12 +49,7 @@ public static class Apps
 
     public static App? Find(string slug) => BySlug.GetValueOrDefault(slug);
 
-    /// <summary>
-    /// <see cref="Deployments.Parse"/>, with a former repo name read as its
-    /// app's slug. The deploy workflow's <c>App</c> defaults to the repo name,
-    /// so that moves too when it was the old name. Otherwise one app's deploys
-    /// would be two lanes, with two success rates, either side of the rename.
-    /// </summary>
+    /// <summary>A former repo name reads as the slug, else one app's deploys would be two lanes either side of a rename.</summary>
     public static List<Deploy> ParseDeploys(IEnumerable<Row> rows) =>
         [.. Deployments.Parse(rows).Select(d => ByFormer.TryGetValue(d.Repo, out var app)
             ? d with { Repo = app.Slug, App = d.App.Length == 0 || d.App == d.Repo ? app.Slug : d.App }
@@ -105,8 +80,6 @@ public static class Apps
 
     public static List<Cost> CostsFor(App app, IEnumerable<Cost> costs) => [.. costs.Where(c => c.ResourceGroup == app.ResourceGroup)];
 
-    // --- the platform: whatever no app owns ------------------------------------
-
     public static bool AppWorkload(string name) => All.Any(a => a.OwnsWorkload(name));
 
     public static List<OpsEvent> PlatformEvents(IEnumerable<OpsEvent> events) => [.. events.Where(e => !All.Any(a => OwnsEvent(a, e)))];
@@ -121,13 +94,7 @@ public static class Apps
         return [.. costs.Where(c => !groups.Contains(c.ResourceGroup))];
     }
 
-    /// <summary>
-    /// <paramref name="deploys"/> newest first; <paramref name="since"/> the
-    /// range's first midnight; <paramref name="current"/> each check's latest
-    /// row; <paramref name="spend"/> the app's for the range;
-    /// <paramref name="errorTotals"/> error lines per workload over the range.
-    /// Null means that query failed.
-    /// </summary>
+    /// <summary>Null means that query failed.</summary>
     public static Summary Summarise(
         App app,
         IReadOnlyList<Deploy> deploys,
@@ -150,10 +117,7 @@ public static class Apps
             errors);
     }
 
-    /// <summary>
-    /// <paramref name="app"/>'s SLIs over the SLO window. Null for any input
-    /// means its query failed, and the SLIs it feeds read "unavailable".
-    /// </summary>
+    /// <summary>Null for any input means its query failed, and the SLIs it feeds read "unavailable".</summary>
     public static SloReport SloReportFor(
         App app,
         IReadOnlyList<HttpHour>? hours,

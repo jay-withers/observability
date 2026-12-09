@@ -1,33 +1,8 @@
 #!/usr/bin/env bash
-# Looks for billable resources that are meant to exist only for a working
-# session (a firewall, an AKS cluster, a VM) and prints one OpsEvents_CL
-# `session` row per category as a JSON array, for
-# schedule-session-resources.yml to post:
-#
+# Prints one OpsEvents_CL `session` row per category of billed-while-up resource:
 #   check-session-resources.sh <subscription-id> [run-url]
-#
-# Run nightly, so anything still up is a session that was never ended. Status
-# is `running` when a category has one, otherwise `ok`. Every category gets a
-# row on every run, so a deleted firewall clears the platform's ops_event_bad
-# alert the next night with no bookkeeping here.
-#
-# What counts, and why not just "anything hourly":
-#   - firewall, vpn-gateway, app-gateway, nat-gateway: billed while they
-#     exist. bastion likewise, except the free Developer SKU.
-#   - aks: billed while its power state is Running; a stopped cluster is not.
-#   - vm: billed unless deallocated. "Stopped" from inside the guest still
-#     pays for the compute.
-#   - workload-profile: a Container Apps environment with any profile other
-#     than Consumption, which bills per hour whether or not anything runs.
-#   The shared Postgres server is a standing cost by decision, not a session,
-#   so it is not here.
-#
-# A session meant to outlive the night: tag the resource
-# `session-until=YYYY-MM-DD` and it reads `ok` up to and including that day,
-# with the date in Detail.
-#
-# One Resource Graph query through `az rest`, so the caller needs Reader on
-# the subscription and no CLI extension.
+# Every category gets a row each run, so a deleted firewall clears the alert the next night.
+# Tag a resource `session-until=YYYY-MM-DD` to keep it up past the night.
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then

@@ -6,13 +6,7 @@ using Azure.Monitor.Query.Logs.Models;
 
 namespace Obsview;
 
-/// <summary>
-/// One result row: column name to value. The SDK gives times as
-/// <see cref="DateTimeOffset"/>, counts as <see cref="long"/> or
-/// <see cref="int"/> and money as <see cref="double"/> or
-/// <see cref="decimal"/>; the demo and tests pass the same kinds (or ISO
-/// strings for times), and every reader goes through <see cref="RowValues"/>.
-/// </summary>
+/// <summary>Every reader goes through <see cref="RowValues"/>: the SDK picks the numeric type.</summary>
 public sealed class Row : Dictionary<string, object?>
 {
     public Row()
@@ -22,7 +16,6 @@ public sealed class Row : Dictionary<string, object?>
 
     public object? Get(string column) => TryGetValue(column, out var value) ? value : null;
 
-    /// <summary>The column as text: empty for a null or missing value.</summary>
     public string Text(string column) => Get(column)?.ToString() ?? "";
 
     /// <summary>The column as text, or <paramref name="fallback"/> when null, missing or empty.</summary>
@@ -30,7 +23,6 @@ public sealed class Row : Dictionary<string, object?>
         Text(column) is { Length: > 0 } text ? text : fallback;
 }
 
-/// <summary>Numbers from rows, whichever numeric type the SDK chose.</summary>
 public static class RowValues
 {
     /// <summary>The value as a double, or null when it isn't a number (a string included).</summary>
@@ -46,11 +38,9 @@ public static class RowValues
         _ => null,
     };
 
-    /// <summary>The value as an integer, 0 when it isn't a number.</summary>
     public static long Whole(object? value) => Number(value) is { } n ? (long)n : 0;
 }
 
-/// <summary>The workspace refused or failed a query. Shown on the page, not a 500.</summary>
 public sealed class QueryFailedException : Exception
 {
     public QueryFailedException()
@@ -68,19 +58,12 @@ public sealed class QueryFailedException : Exception
     }
 }
 
-/// <summary>
-/// Somewhere rows come from: the workspace, the cache in front of it, or
-/// the demo. Each view runs one query for raw rows and computes every tile
-/// and chart from them (see <see cref="Deployments"/>), so the aggregation is
-/// plain code with plain tests rather than KQL only the workspace can check.
-/// The window is the query's timespan, never interpolated into the KQL.
-/// </summary>
+/// <summary>Aggregation is plain code with plain tests rather than KQL only the workspace can check.</summary>
 public interface ILogsSource
 {
     Task<IReadOnlyList<Row>> QueryAsync(string kql, TimeSpan timespan, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Log Analytics through <c>Azure.Monitor.Query.Logs</c>, as the app's identity.</summary>
 public sealed partial class AzureLogs : ILogsSource
 {
     private readonly string _workspaceId;
@@ -107,8 +90,7 @@ public sealed partial class AzureLogs : ILogsSource
 
         if (result.Status != LogsQueryResultStatus.Success)
         {
-            // A partial result means the workspace cut the query short, and a
-            // dashboard built on part of the rows would quietly undercount.
+            // A dashboard built on part of the rows would quietly undercount.
             throw new QueryFailedException("Log Analytics returned a partial result");
         }
 
@@ -131,12 +113,8 @@ public sealed partial class AzureLogs : ILogsSource
     }
 
     /// <summary>
-    /// Any failure of the call is a <see cref="QueryFailedException"/>, which
-    /// each page renders around, except the caller's own cancellation (a
-    /// request aborted, the host stopping). Decided by the token, not the
-    /// exception's type: Azure.Core reports its own network timeout as a
-    /// <see cref="TaskCanceledException"/>, and letting that through would
-    /// turn a slow workspace into a 500, or stop the host from the warm-up.
+    /// Decided by the token, not the exception's type: Azure.Core reports its own timeout as a
+    /// TaskCanceledException, and letting that through would turn a slow workspace into a 500.
     /// </summary>
     internal static async Task<T> Guard<T>(Func<Task<T>> call, Action<Exception> log, CancellationToken cancellationToken)
     {
@@ -157,11 +135,7 @@ public sealed partial class AzureLogs : ILogsSource
     private partial void LogQueryFailed(Exception exc);
 }
 
-/// <summary>
-/// A source that remembers each (query, timespan) for <c>ttl</c>. One lock
-/// per key, so two requests for the same cold page wait on one query rather
-/// than both running it. A failure is not cached: the next request tries again.
-/// </summary>
+/// <summary>One lock per key, so two requests for the same cold page share one query. Failures aren't cached.</summary>
 public sealed class CachedLogs : ILogsSource, IDisposable
 {
     private readonly ILogsSource _source;

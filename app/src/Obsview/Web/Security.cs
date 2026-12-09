@@ -5,22 +5,12 @@ using System.Text.RegularExpressions;
 
 namespace Obsview.Web;
 
-/// <summary>
-/// The passcode gate. Reachable from the public internet, so the gate
-/// defaults on and a missing passcode fails closed. A shared passcode rather
-/// than Entra sign-in, because this repo has no app registration by decision.
-/// The cookie is signed, not encrypted: it carries only an issue time,
-/// <c>issued.hexsignature</c>, the same scheme the Python app used, so a
-/// session survives the cutover.
-/// </summary>
+/// <summary>Reachable from the public internet, so the gate defaults on and fails closed without a passcode.</summary>
 public sealed class Session(Settings settings, TimeProvider clock)
 {
     public const string CookieName = "obsview_session";
 
-    /// <summary>
-    /// Derived from the passcode when <c>COOKIE_SECRET</c> is unset, so a new
-    /// replica does not log anyone out, and rotating the passcode does.
-    /// </summary>
+    /// <summary>Derived from the passcode when <c>COOKIE_SECRET</c> is unset, so rotating the passcode logs everyone out.</summary>
     private byte[] SigningKey() => settings.CookieSecret.Length > 0
         ? Encoding.UTF8.GetBytes(settings.CookieSecret)
         : SHA256.HashData(Encoding.UTF8.GetBytes(settings.Passcode));
@@ -36,9 +26,7 @@ public sealed class Session(Settings settings, TimeProvider clock)
 
     public bool Valid(string? token)
     {
-        // No passcode means nobody is let in, cookie or not. Without this the
-        // signing key falls back to sha256(""), a public constant, and anyone
-        // could forge a session.
+        // Without this the signing key falls back to sha256(""), and anyone could forge a session.
         if (settings.Passcode.Length == 0 || string.IsNullOrEmpty(token))
         {
             return false;
@@ -75,30 +63,7 @@ public sealed class Session(Settings settings, TimeProvider clock)
     }
 }
 
-/// <summary>
-/// Cross-site request forgery defences: an origin check and a form token,
-/// the semantics of appkit's <c>csrf.py</c> (v0.8.0), which the Python app
-/// carried a copy of.
-///
-/// <b>The origin check covers every form and fetch.</b> Every unsafe request
-/// (POST, PUT, PATCH, DELETE) a browser sends cross-site is refused with a
-/// 403. Browsers say where a request came from in <c>Sec-Fetch-Site</c>,
-/// which a page cannot forge or suppress. A browser too old to send it still
-/// sends <c>Origin</c> on a cross-origin POST, and that is compared with
-/// <c>Host</c> (host and port only: TLS ends at the ingress). A request with
-/// neither passes: curl, a test client, which carry no ambient cookies worth
-/// forging. "same-site" is refused too: every app is its own subdomain of one
-/// site, and none should post into another.
-///
-/// <b>The form token is double-submit.</b> <see cref="Token"/> gives a page
-/// the value of the <c>__Host-csrf</c> cookie, minting and setting one if the
-/// browser has none, so a page without a form sets nothing. The form posts it
-/// back as <c>csrf_token</c>, and <see cref="Valid"/> checks the field
-/// matches the cookie. A forger can make a browser send the cookie but can't
-/// read it to fill in the field. <c>__Host-</c> pins the cookie to this exact
-/// origin, over HTTPS, at <c>/</c>. A refused token re-renders the form with a
-/// fresh token, so a retry works.
-/// </summary>
+/// <summary>Unsafe cross-site requests are refused, "same-site" included since every app is a subdomain of one site; forms also carry a double-submit token.</summary>
 public static partial class Csrf
 {
     public const string CookieName = "__Host-csrf";
@@ -116,7 +81,6 @@ public static partial class Csrf
 
     private const string Minted = "csrf-new-token";
 
-    /// <summary>What <see cref="Token"/> mints: 32 random bytes, URL-safe base64, 43 characters.</summary>
     [GeneratedRegex("^[A-Za-z0-9_-]{43}$")]
     private static partial Regex TokenShape();
 
@@ -126,7 +90,6 @@ public static partial class Csrf
     [GeneratedRegex("""\bvalue=["']([^"']*)["']""")]
     private static partial Regex ValueAttribute();
 
-    /// <summary>Whether a browser sent this request from another origin.</summary>
     public static bool CrossSite(HttpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -153,7 +116,6 @@ public static partial class Csrf
         return Host(netloc, scheme) != Host(request.Headers.Host.ToString(), scheme);
     }
 
-    /// <summary><paramref name="netloc"/> lowercased, without the scheme's default port.</summary>
     private static string Host(string netloc, string scheme)
     {
         var lower = netloc.ToLowerInvariant();
@@ -166,11 +128,7 @@ public static partial class Csrf
         return port is not null && lower.EndsWith(port, StringComparison.Ordinal) ? lower[..^port.Length] : lower;
     }
 
-    /// <summary>
-    /// The form token for this browser: its cookie's, or a new one set on this
-    /// response. A cookie that doesn't look like a token is replaced, so a junk
-    /// value is never echoed into a page.
-    /// </summary>
+    /// <summary>A cookie that doesn't look like a token is replaced, so a junk value is never echoed into a page.</summary>
     public static string Token(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -198,7 +156,6 @@ public static partial class Csrf
         return minted;
     }
 
-    /// <summary>Whether the form's <c>csrf_token</c> matches this browser's cookie, compared in constant time.</summary>
     public static bool Valid(HttpRequest request, string presented)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -208,7 +165,6 @@ public static partial class Csrf
             && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(presented), Encoding.UTF8.GetBytes(expected));
     }
 
-    /// <summary>The <c>csrf_token</c> field's value in a rendered page, for tests that post forms.</summary>
     public static string TokenIn(string html)
     {
         var tag = FieldTag().Match(html);
@@ -216,7 +172,6 @@ public static partial class Csrf
         return value.Success ? value.Groups[1].Value : throw new ArgumentException($"no {Field} field in the page", nameof(html));
     }
 
-    /// <summary>Refuse cross-site unsafe requests, before anything else sees them.</summary>
     public static IApplicationBuilder UseCsrf(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
         if (UnsafeMethods.Contains(context.Request.Method) && CrossSite(context.Request))
@@ -231,18 +186,7 @@ public static partial class Csrf
     });
 }
 
-/// <summary>
-/// Security headers on every response, the set career, finances and health
-/// send. The passive DAST scan in jay-withers/security-testing reports each
-/// one that is missing.
-///
-/// <b>Scripts are nonce-gated, styles are not.</b> Any inline script must
-/// carry the response's nonce (<see cref="Nonce"/>); the pages have none that
-/// execute (the chart payload is a <c>type="application/json"</c> block).
-/// Styles keep <c>'unsafe-inline'</c> because the views carry many
-/// <c>style=""</c> attributes. <b>HSTS is set here</b>: Container Apps ingress
-/// adds none. <c>CSP_FORM_ACTION</c> adds origins a form POST may redirect to.
-/// </summary>
+/// <summary>Styles keep 'unsafe-inline' for the views' style attributes; HSTS is set here because Container Apps ingress adds none.</summary>
 public static partial class SecurityHeaders
 {
     public static readonly IReadOnlyDictionary<string, string> Static = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -253,7 +197,6 @@ public static partial class SecurityHeaders
         ["X-Frame-Options"] = "DENY",
         ["Referrer-Policy"] = "strict-origin-when-cross-origin",
         ["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-        // Everything is served from this one origin, so isolating it costs nothing.
         ["Cross-Origin-Opener-Policy"] = "same-origin",
         ["Cross-Origin-Resource-Policy"] = "same-origin",
         ["Cross-Origin-Embedder-Policy"] = "require-corp",
@@ -272,10 +215,7 @@ public static partial class SecurityHeaders
         string.Join(' ', formAction.Prepend("form-action 'self'")),
         "frame-ancestors 'none'");
 
-    /// <summary>
-    /// Outermost, so the headers land on everything, refusals and static files
-    /// included, and an unhandled error becomes a plain 500 that carries them too.
-    /// </summary>
+    /// <summary>Outermost, so refusals, static files and unhandled 500s carry the headers too.</summary>
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app, IEnumerable<string> formAction)
     {
         var extra = formAction.ToList();

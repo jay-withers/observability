@@ -2,13 +2,7 @@ using System.Globalization;
 
 namespace Obsview;
 
-/// <summary>
-/// Generated rows, for running the app with no Azure at all. A local run
-/// without a <c>WORKSPACE_ID</c> serves these, under a "demo data" banner.
-/// They follow the real tables' columns and roughly their shape (a few
-/// deploys a day, mostly Renovate, the odd rollback), seeded so a screenshot
-/// is the same twice. Each query is recognised by the table its KQL reads.
-/// </summary>
+/// <summary>Generated rows for a run with no Azure, seeded so a screenshot is the same twice.</summary>
 public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSource
 {
     private static readonly (string Repo, string App)[] DeployApps =
@@ -87,12 +81,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         ("caj-repoagent-dev-scan", "ERROR github: 502 Bad Gateway from api.github.com", 0.3),
     ];
 
-    /// <summary>
-    /// Workloads with ingress, their requests an hour at most, and their
-    /// hourly chance of a 5xx and of a slow request. Finances had a bad
-    /// evening four days ago (its availability budget is at risk),
-    /// market-agent's api is slow (latency budget spent), and the rest are healthy.
-    /// </summary>
+    /// <summary>Finances had a bad evening and market-agent's api is slow; the rest are healthy.</summary>
     private static readonly (string Workload, int Most, double ErrorRate, double SlowRate)[] Web =
     [
         ("ca-gymlog-dev", 40, 0.002, 0.02),
@@ -129,8 +118,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         {
             rows = OpsRows(at, timespan, rng);
         }
-        // The Container Apps tables are read through a fuzzy union, so the
-        // first word is `union`; the table is named later on the line.
+        // Fuzzy union, so the first word is `union`.
         else if (first.Contains("ContainerAppHTTPLogs", StringComparison.Ordinal))
         {
             rows = HttpRows(at, timespan, rng);
@@ -187,8 +175,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
     {
         var rows = new List<Row>();
         var versions = DeployApps.ToDictionary(a => a.App, _ => new[] { 0, rng.Next(3, 21), 0 });
-        // Generated from a fixed origin forwards, then cut to the window, so a
-        // shorter range is a suffix of a longer one, as with real data.
+        // From a fixed origin, so a shorter range is a suffix of a longer one, as with real data.
         for (var day = now.AddDays(-365); day < now; day = day.AddDays(1))
         {
             foreach (var (repo, app) in DeployApps)
@@ -288,8 +275,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             }
 
             Add("cost-feed", "Costs_CL", "ok", "Posted 184 Costs_CL row(s).");
-            // Today's run died part-way through posting, as the Security
-            // page's "didn't finish" banner says; every earlier one was fine.
+            // Today's run died part-way through posting, for the "didn't finish" banner.
             Add("vuln-feed", "Vulnerabilities_CL", back == 0 ? "failed" : "ok", back == 0
                 ? "Reading or posting the findings failed: see the run."
                 : "Posted 16 Vulnerabilities_CL row(s).");
@@ -299,15 +285,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         return rows;
     }
 
-    /// <summary>
-    /// Three feed runs: yesterday's, with a Dependabot alert since fixed and a
-    /// repo since archived; today's, which is the one shown; and one an hour
-    /// ago that died part-way through posting (no closing row), which the
-    /// page says didn't finish. A critical fixable Trivy CVE in an image,
-    /// Trivy CVEs with no fix yet (one repo has nothing else: nothing to act on),
-    /// Dependabot highs, a CodeQL note, checkov waivers (one with no reason),
-    /// clean repos and one with code scanning and Dependabot both off.
-    /// </summary>
+    /// <summary>Yesterday's run, today's (shown), and one that died part-way, with a finding of every kind the page tells apart.</summary>
     private static List<Row> VulnerabilityRows(DateTimeOffset now)
     {
         var rows = new List<Row>();
@@ -366,13 +344,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         return rows;
     }
 
-    /// <summary>
-    /// This morning's run of the delivery feed. Each of the demo's deploys
-    /// carries the change it released, so most are live; workflows and appkit
-    /// release without deploying, and the rest are the cases the page tells
-    /// apart: a change waiting for a deploy, a CI fix that needs none, one not
-    /// released yet, and vulnerabilities fixed in hours or weeks.
-    /// </summary>
+    /// <summary>This morning's run, with every case the page tells apart.</summary>
     private static List<Row> DeliveryRows(DateTimeOffset now, Random rng)
     {
         var run = now.AddHours(-2);
@@ -431,11 +403,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         return rows;
     }
 
-    /// <summary>
-    /// The weekly passive scan of each app with ingress, from security-testing's
-    /// own job: a Medium on Health, Low on Market agent, Career's scan failed.
-    /// A line printed by another app that looks like one is never shown.
-    /// </summary>
+    /// <summary>Includes a look-alike line from another app, which must never be shown.</summary>
     private static List<Row> ScanRows(DateTimeOffset now)
     {
         Row Line(DateTimeOffset when, string target, string profile, int high, int medium, int low, int info, string status = "completed", string job = "caj-sectest-dev-zap") => Make(
@@ -576,10 +544,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         return rows;
     }
 
-    /// <summary>
-    /// A run of every job a day; the scanner failing its last two, as in the
-    /// heartbeats and failed runs, and the Garmin sync the odd time.
-    /// </summary>
+    /// <summary>The scanner fails its last two runs, matching the heartbeats.</summary>
     private static List<Row> JobRunRows(DateTimeOffset now, TimeSpan timespan, Random rng)
     {
         var rows = new List<Row>();

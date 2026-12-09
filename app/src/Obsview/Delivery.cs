@@ -30,11 +30,7 @@ public sealed record RepoShipped(string Repo, string Title, IReadOnlyList<Change
     public int Waiting => Changes.Count(c => c.Shipped is null);
 }
 
-/// <summary>
-/// What shipped over <see cref="Delivery.Weeks"/> weeks.
-/// <paramref name="Waiting"/>, the changes still to go out, is null when there
-/// are no deploys to tell by.
-/// </summary>
+/// <summary><paramref name="Waiting"/> is null when there are no deploys to tell by.</summary>
 public sealed record ShippedView(IReadOnlyList<RepoShipped> Repos, int Renovate, int? Waiting, ShippedCharts Charts)
 {
     public int Features => Charts.Shipped.Features.Sum();
@@ -53,7 +49,6 @@ public sealed record Repair(string Label, string Detail, DateTimeOffset Start, D
     public TimeSpan Length(DateTimeOffset now) => (End ?? now) - Start;
 }
 
-/// <summary>A set of repairs: the fixed ones' typical (median) and longest times, and the open ones, oldest first.</summary>
 public sealed record RepairView(IReadOnlyList<Repair> Fixed, IReadOnlyList<Repair> Open, TimeSpan? Typical, Repair? Longest, RepairCharts Charts);
 
 public sealed record RepairCharts(LeadHistogram Lead);
@@ -61,16 +56,7 @@ public sealed record RepairCharts(LeadHistogram Lead);
 /// <summary>The critical and high vulnerabilities open now; those waiting on an upstream fix are only counted.</summary>
 public sealed record OpenVulnerabilities(IReadOnlyList<Repair> Actionable, int Waiting);
 
-/// <summary>
-/// Everything the Delivery pages show. Each part is null when its data isn't
-/// there: <paramref name="Feed"/> when the query failed (its <c>Read</c> is
-/// null when there is no complete run), <paramref name="Shipped"/> and
-/// <paramref name="Fixed"/> without a complete run, <paramref name="Deploys"/>
-/// without a deploy row, when every change is dated by its release
-/// (<paramref name="DeploysRead"/> tells a failed query from an empty one),
-/// <paramref name="Open"/> without a complete run of the vulnerability feed,
-/// <paramref name="Security"/>.
-/// </summary>
+/// <summary>Each part is null when its data isn't there; <paramref name="DeploysRead"/> tells a failed deploy query from an empty one.</summary>
 public sealed record DeliveryView(
     FeedRun<DeliveryRow>? Feed,
     ShippedView? Shipped,
@@ -84,36 +70,20 @@ public sealed record DeliveryView(
     public string? NoDeploys => Deploys is not null ? null : DeploysRead ? "No deploys recorded" : "Deploys unavailable";
 }
 
-/// <summary>
-/// The Delivery view: what shipped, and how long problems took to fix. The
-/// changes and fixed vulnerabilities come from <c>Delivery_CL</c>
-/// (<c>schedule-delivery</c>'s daily snapshot of the last 90 days, read from
-/// its latest complete run), the deploys from <c>Deployments_CL</c>, and the
-/// vulnerabilities still open from <c>Vulnerabilities_CL</c>. The windows are
-/// fixed, whatever the range.
-/// </summary>
 public static partial class Delivery
 {
-    /// <summary>The weeks on the Shipped page, this one included.</summary>
     public const int Weeks = 12;
 
     /// <summary>How far back a repair counts: what the feed reads and the event tables keep.</summary>
     public const int FixDays = 90;
 
-    /// <summary>
-    /// Apps deploy most weeks, so a target untried this long is gone, and a
-    /// failure newer than this is always shown.
-    /// </summary>
+    /// <summary>Apps deploy most weeks, so a target untried this long is gone.</summary>
     public static readonly TimeSpan RetiredAfter = TimeSpan.FromDays(14);
 
-    /// <summary>
-    /// Room for two missed runs, after which the view is empty rather than
-    /// old. Each run is a full snapshot (about 2,800 rows), so a longer window
-    /// only holds more copies in a 0.5 GiB container.
-    /// </summary>
+    /// <summary>Each run is a full snapshot (about 2,800 rows), so a longer window only holds more copies in a 0.5 GiB container.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromDays(3);
 
-    /// <summary>Read through a fuzzy union, as <see cref="Vulnerabilities.Kql"/> is: no table yet is no rows.</summary>
+    /// <summary>Fuzzy union: no table yet is no rows.</summary>
     public const string Kql = """
         union isfuzzy=true Delivery_CL,
             (datatable(TimeGenerated: datetime, Repo: string, Kind: string, Summary: string, Severity: string,
@@ -189,17 +159,7 @@ public static partial class Delivery
             security);
     }
 
-    // --- shipped -------------------------------------------------------------
-
-    /// <summary>
-    /// When a change shipped. <paramref name="deploys"/> are its app's, oldest
-    /// first; null means its release is when it shipped, as the repo isn't an
-    /// app (or there are no deploys to go by). An app's change ships with the
-    /// first successful deploy at or above its version, with two exceptions
-    /// that ship on release: one released before the app's first recorded
-    /// deploy, and one with no version, which changes nothing in the app's
-    /// image (check-delivery.sh), so no deploy may ever follow it.
-    /// </summary>
+    /// <summary>Ships with the first successful deploy at or above its version; one released before the first recorded deploy, or with no version, ships on release.</summary>
     public static Change Ship(DeliveryRow row, IReadOnlyList<Deploy>? deploys)
     {
         ArgumentNullException.ThrowIfNull(row);
@@ -275,16 +235,7 @@ public static partial class Delivery
                 PerWeek("fix"))));
     }
 
-    // --- time to fix -----------------------------------------------------------
-
-    /// <summary>
-    /// Failed deploys: consecutive failed or rolled-back deploys of one app are
-    /// one incident, from the first to the next success. One left open is
-    /// dropped when nothing will ever close it: its repo is no longer an app,
-    /// or it is a target (<c>App</c>) its repo no longer deploys, which is
-    /// taken to be so once it has gone untried for <see cref="RetiredAfter"/>
-    /// while the repo has since deployed another.
-    /// </summary>
+    /// <summary>Consecutive failures of one app are one incident. An open one is dropped once nothing will close it: the repo is no longer an app, or the target has gone untried for <see cref="RetiredAfter"/>.</summary>
     public static List<Repair> Incidents(IEnumerable<Deploy> deploys, DateTimeOffset now)
     {
         var incidents = new List<Repair>();
