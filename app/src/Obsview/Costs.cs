@@ -2,12 +2,10 @@ using System.Globalization;
 
 namespace Obsview;
 
-/// <summary>One resource's spend on one service on one day, in one currency.</summary>
 public sealed record Cost(DateOnly Day, string ResourceGroup, string Service, double Amount, string Currency, string ResourceId = "")
 {
     public string Area => Costs.AreaOf(ResourceGroup);
 
-    /// <summary>The resource's name: its ID's last segment.</summary>
     public string Resource
     {
         get
@@ -45,7 +43,6 @@ public sealed record CostsView(
     IReadOnlyList<Bar> Areas,
     CostCharts Charts)
 {
-    /// <summary>A value as a percentage of the gauge's track.</summary>
     public double Scale(double value)
     {
         var top = Math.Max(Math.Max(Budget, Forecast ?? 0.0), MonthToDate) * 1.05;
@@ -53,33 +50,16 @@ public sealed record CostsView(
     }
 }
 
-/// <summary>
-/// The daily chart's series (<c>series_keys</c>, in colour order) and the
-/// treemap. <c>by_area</c> tells the page the treemap's top level is the
-/// areas, coloured as the chart's; a slice's is its resource groups.
-/// </summary>
+/// <summary><c>by_area</c>: the treemap's top level is the areas, coloured as the chart's; a slice's is its resource groups.</summary>
 public sealed record CostCharts(DailySpend Spend, IReadOnlyList<TreeNode> Treemap, IReadOnlyList<string> SeriesKeys, bool ByArea);
 
 public sealed record DailySpend(IReadOnlyList<string> Dates, IReadOnlyDictionary<string, IReadOnlyList<double>> Series);
 
-/// <summary>A treemap node: a leaf has a value, a branch children.</summary>
 public sealed record TreeNode(string Name, double? Value = null, IReadOnlyList<TreeNode>? Children = null);
 
-/// <summary>
-/// The costs panels, from <c>Costs_CL</c>. <c>schedule-costs</c> posts the
-/// last seven days per resource and service every day, because Azure revises
-/// a day for about three. So a day is posted by several runs, and the latest
-/// run wins: the KQL keeps each UsageDate's rows from the run that posted it
-/// last (one <c>TimeGenerated</c> per run) and sums them per resource and
-/// service. Not <c>arg_max</c> per key: a run that no longer has a row for a
-/// key (it fell to zero) would leave the older run's row standing, and rows
-/// from before <c>ResourceId</c> was sent would double the newer ones.
-/// Figures are ActualCost, before any credit.
+/// <summary>Azure revises a day for about three, so each day is reposted and the latest run's rows win. Not <c>arg_max</c> per key: a key that fell to zero would leave the older row standing.</summary>
 ///
-/// <b>Areas are fixed groups of resource groups</b>, so each keeps its colour
-/// whatever the month's ranking. A new resource group falls into "landing
-/// zone and other" until it is added to <see cref="Areas"/>.
-/// </summary>
+/// <summary>Areas are fixed groups of resource groups so each keeps its colour; a new group falls into "landing zone and other" until added to <see cref="Areas"/>.</summary>
 public static class Costs
 {
     public static readonly IReadOnlyDictionary<string, string> Areas = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -97,13 +77,8 @@ public static class Costs
 
     public const string Other = "landing zone and other";
 
-    /// <summary>The order areas are stacked and coloured in: never the month's ranking.</summary>
     public static readonly IReadOnlyList<string> AreaOrder = ["platform", "apps", "market-agent", "aks", Other];
 
-    /// <summary>
-    /// The series a slice's daily chart stacks: its top services, the rest
-    /// folded into one, within the five chart colours.
-    /// </summary>
     public const int ServiceSeries = 5;
 
     public const string Rest = "everything else";
@@ -131,11 +106,7 @@ public static class Costs
     public static string AreaOf(string resourceGroup) =>
         Areas.GetValueOrDefault(resourceGroup.ToLowerInvariant(), Other);
 
-    /// <summary>
-    /// The range and the one before it (for the delta), or this month,
-    /// whichever is longer, plus the week a day's rows keep being re-posted
-    /// for, so the latest post of each day is in it.
-    /// </summary>
+    /// <summary>Twice the range (for the delta) or this month, plus the week a day keeps being reposted for.</summary>
     public static TimeSpan Window(int days) => TimeSpan.FromDays(Math.Max(2 * days, 31) + 8);
 
     /// <summary>The currency most rows are in (alphabetically first on a tie). Summing two would be meaningless.</summary>
@@ -149,7 +120,6 @@ public static class Costs
     public static string Symbol(string currency) =>
         Symbols.TryGetValue(currency, out var symbol) ? symbol : currency.Length > 0 ? currency + " " : "";
 
-    /// <summary>The range's total in the billing currency, as <see cref="Build"/> counts it.</summary>
     public static double Spend(IReadOnlyList<Cost> costs, DateOnly end, int days)
     {
         var currency = BillingCurrency(costs);
@@ -157,10 +127,7 @@ public static class Costs
         return costs.Where(c => c.Currency == currency && start <= c.Day && c.Day <= end).Sum(c => c.Amount);
     }
 
-    /// <summary>
-    /// The newest day with data, never after today. The feed lags a day or
-    /// two, so a range ending today would end in days that read as no spend.
-    /// </summary>
+    /// <summary>Never after today. The feed lags a day or two, so a range ending today would read as no spend.</summary>
     public static DateOnly LastDay(IReadOnlyList<Cost> costs, DateOnly today)
     {
         var newest = costs.Count == 0 ? today : costs.Max(c => c.Day);
@@ -190,15 +157,7 @@ public static class Costs
         return costs;
     }
 
-    /// <summary>
-    /// <paramref name="end"/> is the range's last day; by default the last
-    /// day with data. An app's page passes the estate's, so a quiet app's
-    /// range isn't shifted. <paramref name="byArea"/> is the whole estate's
-    /// view: the daily chart stacks the fixed areas and the treemap starts at
-    /// them. A slice (one app, the platform) passes false: its chart stacks
-    /// its own top services and its treemap starts at its resource groups, so
-    /// nothing on it names another area.
-    /// </summary>
+    /// <summary>An app's page passes the estate's <paramref name="end"/>, so a quiet app's range isn't shifted.</summary>
     public static CostsView Build(IReadOnlyList<Cost> all, int days, DateTimeOffset now, double budget, DateOnly? end = null, bool byArea = true)
     {
         ArgumentNullException.ThrowIfNull(all);
@@ -212,9 +171,7 @@ public static class Costs
         var month = costs.Where(c => monthStart <= c.Day && c.Day <= today).ToList();
         var mtd = month.Sum(c => c.Amount);
 
-        // Grafana's forecast: the month's spend so far, per day of data, times
-        // the days in the month. Days of data, not days elapsed: the feed lags
-        // a day or two, and dividing by today's date would understate it.
+        // Days of data, not days elapsed: the feed lags, and dividing by today's date would understate it.
         double? forecast = null;
         if (month.Count > 0)
         {
@@ -230,8 +187,7 @@ public static class Costs
         var inRange = costs.Where(c => start <= c.Day && c.Day <= last).ToList();
         var total = inRange.Sum(c => c.Amount);
 
-        // A prior total only when the data reaches back that far: a range
-        // before the table's retention would read as a fall from zero.
+        // A range before the table's retention would read as a fall from zero.
         double? priorTotal = null;
         if (costs.Count > 0 && costs.Min(c => c.Day) <= priorStart)
         {
@@ -282,9 +238,7 @@ public static class Costs
             tone,
             budget,
             budget == 0 ? 0.0 : 100.0 * mtd / budget,
-            // The newest day with any data: early in a month the feed's lag
-            // leaves this month empty, and the page should say "through 31 Oct"
-            // rather than look broken.
+            // Early in a month the feed's lag leaves this month empty, and the page should say "through 31 Oct" rather than look broken.
             dataThrough,
             leftOut,
             Bars(byGroup, colour: byArea ? g => AreaColour(AreaOf(g)) : null),
@@ -313,8 +267,7 @@ public static class Costs
             Add(totals, c.Service, c.Amount);
         }
 
-        // Every service with a row, even one netting to zero or less (a
-        // credit), so the stacked days still add up to the range's total.
+        // Every service, even one netting to zero or less, so the stacked days still add up to the total.
         var ranked = totals.OrderBy(kv => -kv.Value).Select(kv => kv.Key).ToList();
         var top = ranked.Count <= ServiceSeries ? ranked : ranked.Take(ServiceSeries - 1).ToList();
         var keys = new List<string>(top);
@@ -334,7 +287,6 @@ public static class Costs
 
     private static List<Bar> Bars(Dictionary<string, double> totals, int limit = 0, Func<string, int>? colour = null)
     {
-        // Stable: equal totals keep their first-seen order, as Python's sort does.
         var ranked = totals.OrderBy(kv => -kv.Value).Select(kv => (kv.Key, kv.Value)).ToList();
         if (limit > 0 && ranked.Count > limit)
         {
@@ -366,12 +318,7 @@ public static class Costs
             keys.ToDictionary(k => k, k => (IReadOnlyList<double>)[.. series[k].Select(v => Math.Round(v, 2, MidpointRounding.ToEven))], StringComparer.Ordinal));
     }
 
-    /// <summary>
-    /// Over the range: <paramref name="key"/> (an area) &gt; resource group
-    /// &gt; resource &gt; service, or, not nested, resource group &gt;
-    /// resource &gt; service. Resources are keyed by ID (names are unique only
-    /// per type) and labelled by name.
-    /// </summary>
+    /// <summary>Resources are keyed by ID (names are unique only per type) and labelled by name.</summary>
     private static List<TreeNode> Treemap(List<Cost> inRange, IEnumerable<string> order, Func<Cost, string> key, bool nested = true)
     {
         var tree = new Dictionary<string, Dictionary<string, Dictionary<string, Dictionary<string, double>>>>(StringComparer.Ordinal);

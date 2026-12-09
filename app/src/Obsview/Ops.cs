@@ -10,7 +10,6 @@ public sealed record OpsEvent(DateTimeOffset When, string Kind, string Name, str
     public bool Problem => Ops.Problems.Contains(Status);
 }
 
-/// <summary>A job or app Container Apps recorded as failed or crashed.</summary>
 public sealed record FailedRun(string Job, string Reason, long Failures, DateTimeOffset Last, string Sample);
 
 public sealed record OpsSection(string Kind, string Title, string Sub, IReadOnlyList<OpsEvent> Current, int Problems)
@@ -21,7 +20,6 @@ public sealed record OpsSection(string Kind, string Title, string Sub, IReadOnly
         get
         {
             var problems = Current.Where(e => e.Problem).ToList();
-            // The first of the worst, as Python's max() picks.
             return problems.Count == 0 ? "ok" : problems.First(e => e.Severity == problems.Max(p => p.Severity)).Status;
         }
     }
@@ -30,7 +28,6 @@ public sealed record OpsSection(string Kind, string Title, string Sub, IReadOnly
 /// <summary>A certificate's gauge: days left, and the bar's width (a year fills it).</summary>
 public sealed record Certificate(string Name, int? DaysLeft, string Status, string Detail, double Width);
 
-/// <summary>A count tile: label, count, and the section it jumps to.</summary>
 public sealed record OpsTile(string Label, int Count, string Kind);
 
 public sealed record OpsView(
@@ -48,23 +45,10 @@ public sealed record OpsCharts(IReadOnlyList<string> Dates, IReadOnlyDictionary<
 /// <summary>A status grid: row names (reversed for ECharts) and [day, row, severity, status] cells.</summary>
 public sealed record StatusGrid(IReadOnlyList<string> Names, IReadOnlyList<object[]> Cells);
 
-/// <summary>
-/// The jobs and ops panels, from <c>OpsEvents_CL</c> and failed job runs.
-/// <c>OpsEvents_CL</c> holds one row per check per run, written by this
-/// repo's scheduled checks and by workflows' drift check: <c>heartbeat</c>
-/// (one per Container Apps job, plus <c>check: name</c> for each daily
-/// check), <c>drift</c> (one per Terraform root), <c>expiry</c> (one per
-/// custom domain), <c>session</c> (one per category of billed-by-the-hour
-/// resource), <c>cost-feed</c>, <c>vuln-feed</c> and <c>delivery-feed</c>. "Now" is each check's latest row within
-/// the last two days, as Grafana's panels read it: a check that stopped
-/// writing drops out here, and its <c>check:</c> heartbeat goes overdue instead.
-/// </summary>
+/// <summary>"Now" is each check's latest row within two days: a check that stopped writing drops out here, and its <c>check:</c> heartbeat goes overdue instead.</summary>
 public static partial class Ops
 {
-    /// <summary>
-    /// How bad a status is, for colour and for "worst of the day". Anything
-    /// not listed (a status a future check invents) reads as neutral rather than ok.
-    /// </summary>
+    /// <summary>A status not listed reads as neutral rather than ok.</summary>
     public static readonly IReadOnlyDictionary<string, int> Severity = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         ["ok"] = 0,
@@ -79,7 +63,6 @@ public static partial class Ops
 
     public const int Neutral = 1;
 
-    /// <summary>The statuses that count as a problem now, as Grafana's "Problems now" did.</summary>
     public static readonly IReadOnlySet<string> Problems = new HashSet<string>(StringComparer.Ordinal)
     {
         "failed", "drifted", "expiring", "overdue", "running",
@@ -87,10 +70,7 @@ public static partial class Ops
 
     public static readonly TimeSpan Fresh = TimeSpan.FromDays(2);
 
-    /// <summary>
-    /// The status grid shows at most this many days: at 90 a cell is too thin
-    /// to tap on a phone, and a check's history past a month is rarely the question.
-    /// </summary>
+    /// <summary>At 90 a cell is too thin to tap on a phone.</summary>
     public const int GridDays = 30;
 
     public static readonly IReadOnlyList<(string Kind, string Title, string Sub)> Sections =
@@ -104,7 +84,6 @@ public static partial class Ops
         ("delivery-feed", "Delivery feed", "The daily Delivery_CL import"),
     ];
 
-    /// <summary>Sections drawn as gauges rather than a status grid.</summary>
     public static readonly IReadOnlySet<string> Gauged = new HashSet<string>(StringComparer.Ordinal) { "expiry" };
 
     [GeneratedRegex(@"\((\d+) days?\)")]
@@ -116,15 +95,8 @@ public static partial class Ops
         + "| project TimeGenerated, Kind, Name, Status, Detail, RunUrl, Repo";
 
     /// <summary>
-    /// Container Apps' own record of job executions that failed, and of apps
-    /// whose container crashed (the reasons azure-container-apps' crash alert
-    /// reads). Summarised in KQL rather than fetched raw: a crash-looping job
-    /// or revision writes a row per attempt. The table exists only once
-    /// something has logged to it, so it is read through a fuzzy union with an
-    /// empty datatable (as azure-container-apps' alerts do): a workspace where
-    /// nothing has run yet answers with no rows rather than "Failed to resolve
-    /// table". A row names a job or an app, never both, so <c>coalesce</c>
-    /// gives the one workload name.
+    /// Summarised in KQL: a crash-looping job writes a row per attempt. A fuzzy union with an empty
+    /// datatable, so a workspace where nothing has run yet answers with no rows rather than an error.
     /// </summary>
     public const string FailedRunsKql = """
         union isfuzzy=true ContainerAppSystemLogs_CL,
@@ -197,7 +169,7 @@ public static partial class Ops
         return current;
     }
 
-    /// <summary>Worst first; <c>removed</c> sinks below <c>ok</c>, as in Grafana's tables.</summary>
+    /// <summary>Worst first; <c>removed</c> sinks below <c>ok</c>.</summary>
     private static (int, string) Order(OpsEvent e) => (e.Status != "removed" ? -e.Severity : 1, e.Name);
 
     private static IEnumerable<OpsEvent> Ordered(IEnumerable<OpsEvent> events) =>
@@ -279,8 +251,7 @@ public static partial class Ops
             }
         }
 
-        // Names reversed for ECharts, which draws the first category at the
-        // bottom, and each cell's row index flipped to match.
+        // ECharts draws the first category at the bottom.
         var last = names.Count - 1;
         var cells = worst
             .OrderBy(kv => kv.Key.Day)

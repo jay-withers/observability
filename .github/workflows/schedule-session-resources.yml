@@ -1,15 +1,6 @@
 name: schedule-session-resources
 
-# Nightly: is a resource meant only for a working session (a firewall, an AKS
-# cluster, a VM, a workload profile) still up? scripts/check-session-resources.sh
-# records one OpsEvents_CL `session` row per category (`ok` or `running`).
-# The platform's ops_event_bad alert fires on `running`; tag a resource
-# `session-until=YYYY-MM-DD` to keep it overnight on purpose. A category that
-# is running is still a green run: only a failed query or post fails it.
-#
-# 03:31 UTC so an evening session has long since ended. Runs in `dev` as this
-# repo's identity: subscription Reader reads Resource Graph, and `send_events`
-# lets it post.
+# 03:31 UTC so an evening session has long since ended.
 on:
   schedule:
     - cron: "31 3 * * *"

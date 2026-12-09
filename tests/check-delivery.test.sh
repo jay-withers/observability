@@ -1,13 +1,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154 # tmp, out, err, status: set by lib.sh's setup and run
-# scripts/check-delivery.sh against a stubbed `gh` and real git history: `git
-# clone` is answered from a repository the test builds under $tmp/src.
-
 delivery=("$ROOT/scripts/check-delivery.sh" jay-withers https://run.example/1)
 
-# stub_delivery <repo>...: `gh repo list` names the repos; `gh api` answers
-# $tmp/gh/<repo>/<kind>[-<severity>].json, or fails as gh does with the
-# .status beside it ("<code> <message>"). No file is an empty page.
+# stub_delivery <repo>...: `gh api` answers $tmp/gh/<repo>/<kind>[-<severity>].json, or fails with its .status.
 stub_delivery() {
   export GH_TOKEN=ghs_secret-token
   # The tests' own commits need an author and no signing or templates.
@@ -45,8 +40,6 @@ exec "$real_git" "\$@"
 SH
 }
 
-# commit <repo> <days-ago> <title> [file] [author]: a commit on the repo's
-# default branch, writing its title to the file.
 commit() {
   local dir="$tmp/src/$1" at
   at="$(date -u -d "$2 days ago" +%Y-%m-%dT%H:%M:%SZ)"
@@ -62,13 +55,10 @@ tag() {
   "$real_git" -C "$tmp/src/$1" tag "$2"
 }
 
-# shows <filter>: each row, its run-complete row left out, as one line.
 shows() {
   field "map(select(.Kind != \"run-complete\") | $1) | join(\"; \")"
 }
 
-# alert <id> <severity> <created> <fixed> <url>: a fixed code scanning alert,
-# each time in days ago; an open one when <fixed> is `open`.
 alert() {
   local fixed=""
   [[ "$4" == open ]] || fixed="$(date -u -d "$4 days ago" +%FT%TZ)"
@@ -137,8 +127,6 @@ test_delivery_version_is_the_lowest_release_holding_the_commit() {
   assert_eq "$(field '.[2].ReleasedAt[:10]')" "$(date -u -d "8 days ago" +%F)" "the tagged commit's date"
 }
 
-# A commit that changes nothing in the image is released, with no version to
-# wait for a deploy of.
 test_delivery_a_change_outside_the_image_has_no_version() {
   stub_delivery health
   local workflow=.github/workflows/cd-tag.yml
@@ -182,7 +170,6 @@ test_delivery_groups_fixed_alerts() {
     "one row per CVE, its earliest opening to its latest fix"
 }
 
-# Fixed in one place and still open in another is not fixed.
 test_delivery_leaves_out_a_cve_that_is_still_open() {
   stub_delivery health
   mkdir -p "$tmp/gh/health"
@@ -217,8 +204,6 @@ test_delivery_a_cve_that_came_back_is_a_row_each_time() {
     "one row per period"
 }
 
-# The page says a CVE counts "again if it came back": being open again now
-# doesn't undo the time its earlier, finished period took.
 test_delivery_a_cve_open_again_keeps_its_earlier_fix() {
   stub_delivery health
   mkdir -p "$tmp/gh/health"
@@ -261,8 +246,7 @@ test_delivery_a_failed_clone_fails_the_run_without_the_token() {
   [[ "$err" != *"$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)"* ]] || fail "the encoded token was printed"
 }
 
-# Git's background maintenance, started by a fetch in the clone, was still
-# writing there when the first live run deleted it, which failed the run.
+# Git's background maintenance was still writing in the clone when the run deleted it.
 test_delivery_no_background_maintenance_in_the_clone() {
   stub_delivery health
   commit health 3 "feat: one (#1)"

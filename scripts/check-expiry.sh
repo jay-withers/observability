@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# Checks the TLS certificate of every host in a list and prints one
-# OpsEvents_CL row per host as a JSON array, for schedule-expiry.yml to post:
-#
+# Prints one OpsEvents_CL row per host's TLS certificate:
 #   check-expiry.sh <hosts-file> [run-url]
-#
-# Status is `ok`, `expiring` (fewer than EXPIRY_WARN_DAYS days left, default
-# 21) or `failed` (no handshake, or no certificate). Container Apps' managed
-# certificates renew themselves; this is what notices when one doesn't.
-#
-# A TLS handshake only, never an HTTP request: the ingress terminates TLS, so
-# a scale-to-zero app is not woken by it.
+# A TLS handshake only, never an HTTP request, so a scale-to-zero app is not woken.
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then

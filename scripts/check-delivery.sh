@@ -1,41 +1,8 @@
 #!/usr/bin/env bash
-# Reads what every repository shipped, and which serious vulnerabilities it
-# fixed, over the last 90 days, and prints them as Delivery_CL rows in a JSON
-# array, for schedule-delivery.yml to post:
-#
+# Prints what every repo shipped, and the serious vulnerabilities it fixed, over 90 days as Delivery_CL rows:
 #   check-delivery.sh <owner> [run-url]
-#
-# Per repository (`gh repo list`, archived ones left out):
-#
-#   - The default branch's commits (first parent, so one per merged PR): a row
-#     each, Kind `feat` or `fix` by its title's type, `deps` scopes left out,
-#     or `renovate` when Renovate wrote it, whatever the title. Any other
-#     commit is left out. Version is the lowest release tag holding it, and
-#     ReleasedAt when that tag's own commit merged, which is when cd-tag
-#     tagged it (the tags are lightweight, so have no date of their own).
-#   - Critical and high alerts closed as fixed, from code scanning (Trivy,
-#     CodeQL) and Dependabot: one `vuln-fixed` row for each period a tool's
-#     CVE or rule was open, from its first alert opening to its last closing.
-#     Alerts open at the same time are one period, and one that came back later
-#     is another. A period with an alert still open isn't fixed, so has no row;
-#     any finished before it keeps its own. An alert GitHub reopened keeps its first opening date and only its
-#     last fix, so that one can't be told from a single long period. A source
-#     that is off for the repo is skipped, as in check-vulnerabilities.sh.
-#
-# **A released commit that changes nothing in an app's image has no Version**,
-# only a ReleasedAt: cd-tag publishes a release only when the paths it diffs
-# changed, so a docs or CI fix may never be deployed, and waiting for a deploy
-# would show it as "not live yet" for good. Those paths are read from the
-# repo's own cd-tag.yml (a repo whose cd-tag.yml names none, as every one but
-# the apps, has a Version on each released commit). They are today's, so a
-# commit from before an app's source moved counts as released, not deployed.
-#
-# The last row is Kind `run-complete`, Repo empty: post-ops-events.sh posts
-# chunks in order and stops at the first refused, so it lands only if every
-# row before it did, and readers take only a run that has it.
-#
-# Needs GH_TOKEN with read access to metadata, contents, code scanning alerts
-# and Dependabot alerts on every repo, as check-vulnerabilities.sh does.
+# A released commit that changes nothing in an app's image has no Version: cd-tag
+# publishes only when its paths change, so it may never be deployed.
 set -euo pipefail
 # A failure inside $(...) fails the run, not just the substitution.
 shopt -s inherit_errexit
@@ -54,16 +21,12 @@ trap 'rm -rf "$work"' EXIT
 source "$(dirname "${BASH_SOURCE[0]}")/github-feed.sh"
 repos="$(list_repos)"
 
-# history <repo>: writes $work/log (the default branch's commits, newest
-# first, one line each with its release tags) and $work/image (the commits
-# that change the app's image, or `all` for a repo that publishes none).
+# history <repo>: writes $work/log (commits with their tags) and $work/image (commits touching the image, or `all`).
 history() {
   local dir="$work/clone/$1" workflow=.github/workflows/cd-tag.yml text paths=()
   : >"$work/log"
   echo all >"$work/image"
-  # Commits and trees only: no file's content is needed but cd-tag.yml's. Git
-  # fetches that one on demand, and would start its background maintenance,
-  # which can still be writing to the clone while it is deleted below.
+  # No blobs but cd-tag.yml's, and no background maintenance still writing while the clone is deleted.
   github_git "$1" clone --quiet --no-checkout --filter=blob:none --config maintenance.auto=false "https://github.com/$owner/$1.git" "$dir"
   # An empty repository has no HEAD, and nothing to read.
   if git -C "$dir" rev-parse --quiet --verify HEAD >/dev/null; then
@@ -83,10 +46,7 @@ history() {
 }
 
 for r in $repos; do
-  # Each source goes to jq as a file, never on its command line, which Linux
-  # caps at 128 KB an argument. Code scanning takes one severity at a time
-  # (without the filter, one repo alone has over 11,000 fixed alerts), and
-  # every state when none is named.
+  # Files, not arguments (Linux caps an argument at 128 KB). One severity at a time: unfiltered, one repo has over 11,000 fixed alerts.
   alerts "$r" code-scanning severity=critical >"$work/critical.json"
   alerts "$r" code-scanning severity=high >"$work/high.json"
   alerts "$r" dependabot "state=open,fixed&severity=critical,high" >"$work/deps.json"

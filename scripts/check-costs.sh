@@ -1,33 +1,8 @@
 #!/usr/bin/env bash
-# Reads the last seven days of cost per resource and service from Cost
-# Management and prints them as Costs_CL rows in a JSON array, for
-# schedule-costs.yml to post:
-#
+# Prints the last seven days of cost per resource and service as Costs_CL rows:
 #   check-costs.sh <subscription-id> [run-url]
-#
-# Seven days, every night, because Azure revises a day's figure for about
-# three days after it; readers take each UsageDate's rows from the latest run
-# that posted it, and sum them. Rows of zero are dropped: most services on a
-# scale-to-zero estate cost nothing most days.
-#
-# Grouped by ResourceId and ServiceName: the query API takes two groupings at
-# most, so ResourceGroup is read from the (lower-cased) ID rather than grouped
-# on. Costs_CL needs azure-container-apps' ResourceId column, or it is dropped
-# at ingestion; the totals are right either way.
-#
-# ActualCost is the charge before any credit, so on a Visual Studio
-# subscription this is what the estate would cost on pay-as-you-go.
-# Charges with no resource group (subscription-level ones) read `(none)`.
-#
-# One query through curl, following nextLink: Reader on the subscription is
-# enough to read costs. Cost Management throttles hard, and a 429 can last
-# longer than five minutes (observability runs on 2026-11-04 and 11-06 were
-# refused for all of that), so a 429 waits as long as its retry-after headers
-# ask (the longest of the qpu, entity, tenant and plain ones), or 15, 30, 60,
-# 90, then 120s when it names none, up to COSTS_MAX_WAIT seconds of waiting in
-# all (default 1200). A wait that would pass that fails at once rather than
-# sleeping through the job, and so does any other error. curl rather than
-# `az rest`, which hides the headers.
+# Seven days because Azure revises a day for about three. Cost Management throttles hard, so a 429
+# waits as its retry-after headers ask, up to COSTS_MAX_WAIT seconds; curl because `az rest` hides them.
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then

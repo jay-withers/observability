@@ -1,9 +1,6 @@
 name: ci-dotnet
 
-# The obsview app's build, tests and coverage, through the shared dotnet.yml,
-# run from app/ where its solution, global.json and lock files live. It
-# reports as `test / Test`, the check ci-python reported and github-repos
-# requires, so the ruleset needs no change.
+# Reports as `test / Test`, the check github-repos requires.
 on:
   pull_request:
     branches: [main]
@@ -16,11 +13,7 @@ jobs:
     uses: jay-withers/workflows/.github/workflows/dotnet.yml@749fac843a799004310d73bd08b6d663046ad08e # v1.42.5
     with:
       working-directory: app
-      # Both floors fail the check: the total (coverage-min), so the app
-      # can't slip, and the lines a PR changes (diff-coverage), so new code
-      # comes with its tests. The summary is in the job summary; there is no
-      # PR comment. Build warnings (the analyzers and code style) and dotnet
-      # format are on by default: the counterpart of mypy and ruff.
+      # Both the total and the PR's changed lines must meet the floor.
       coverage: true
       coverage-min: "90"
       diff-coverage: "90"

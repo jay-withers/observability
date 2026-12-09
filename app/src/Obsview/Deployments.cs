@@ -19,10 +19,8 @@ public sealed record Deploy(
     public string Label => App.Length == 0 || App == Repo ? Repo : $"{Repo} / {App}";
 }
 
-/// <summary>A headline tile: its figure, sparkline and the delta against the prior range.</summary>
 public sealed record Kpi(string Label, string Value, string Spark = "", string? Delta = null, string Tone = "neutral");
 
-/// <summary>One app's line in "By app".</summary>
 public sealed record AppRow(
     string Label,
     string Repo,
@@ -42,7 +40,6 @@ public sealed record DeploymentsView(
     IReadOnlyList<Deploy> Recent,
     DeploymentCharts Charts);
 
-/// <summary>The deploy charts' data, as app.js reads it (names are the JSON's).</summary>
 public sealed record DeploymentCharts(
     string Start,
     IReadOnlyList<string> Dates,
@@ -62,30 +59,19 @@ public sealed record Timeline(IReadOnlyList<string> Apps, IReadOnlyList<object[]
 /// <summary>Counts per bucket of time; <paramref name="Name"/> is what is counted.</summary>
 public sealed record LeadHistogram(IReadOnlyList<string> Labels, IReadOnlyList<int> Counts, string Name = "Deploys");
 
-/// <summary>
-/// The deployments panels, from <c>Deployments_CL</c> rows to everything on
-/// the page. Everything here is a pure function of those rows and <c>now</c>,
-/// so the tests pin the arithmetic that used to live in Grafana panel KQL.
-/// "Succeeded" means <c>success</c> or <c>untested</c>, as the Grafana
-/// panels counted it: an untested deploy is one with no smoke test, and it
-/// did go out.
-/// </summary>
+/// <summary>"Succeeded" means <c>success</c> or <c>untested</c>: an untested deploy had no smoke test, but did go out.</summary>
 public static class Deployments
 {
     public static readonly IReadOnlyList<string> Outcomes = ["success", "untested", "rolled_back", "failed"];
 
     public static readonly IReadOnlySet<string> Succeeded = new HashSet<string>(StringComparer.Ordinal) { "success", "untested" };
 
-    /// <summary>
-    /// The calendar always shows this many days, whatever the range: a
-    /// heatmap of one week is a single column.
-    /// </summary>
+    /// <summary>Whatever the range: a heatmap of one week is a single column.</summary>
     public const int CalendarDays = 91;
 
     /// <summary>Lead-time buckets, in minutes. The last bucket is open-ended.</summary>
     public static readonly IReadOnlyList<int> LeadBuckets = [5, 10, 20, 40];
 
-    /// <summary>The one query behind the panels. The window is the query's timespan.</summary>
     public static string Kql(string environment) =>
         "Deployments_CL\n"
         + $"| where Environment == \"{environment}\"\n"
@@ -94,10 +80,7 @@ public static class Deployments
         + "| order by TimeGenerated desc\n"
         + "| take 20000";
 
-    /// <summary>
-    /// How far back the query reaches: the range, the range before it (for
-    /// the deltas), and the calendar, whichever is longest.
-    /// </summary>
+    /// <summary>The range, the one before it (for the deltas) and the calendar, whichever is longest.</summary>
     public static TimeSpan Window(int days) => TimeSpan.FromDays(Math.Max(2 * days, CalendarDays));
 
     public static List<Deploy> Parse(IEnumerable<Row> rows)
@@ -129,17 +112,13 @@ public static class Deployments
         return [.. deploys.OrderByDescending(d => d.When)];
     }
 
-    /// <summary>The range is whole UTC days ending today: its first midnight.</summary>
     public static DateTimeOffset RangeStart(int days, DateTimeOffset now) =>
         Times.Midnight(Times.Day(now).AddDays(-(days - 1)));
 
     public static DeploymentsView Build(IReadOnlyList<Deploy> deploys, int days, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(deploys);
-        // The range is whole UTC days ending today, so the tiles, the daily
-        // bars and the sparklines all count the same deploys. A rolling
-        // `now - days` would touch days + 1 dates and leave the oldest partial
-        // one out of the charts while the tiles counted it.
+        // Whole UTC days, so the tiles and charts count the same deploys; a rolling `now - days` would touch days + 1 dates.
         var today = Times.Day(now);
         var dates = Enumerable.Range(0, days).Select(i => today.AddDays(-(days - 1 - i))).ToList();
         var currentStart = RangeStart(days, now);
@@ -170,14 +149,11 @@ public static class Deployments
                 BuildLeadHistogram(current)));
     }
 
-    // --- tiles ---------------------------------------------------------------
-
     public static double? Rate(int part, int whole) => whole == 0 ? null : 100.0 * part / whole;
 
     private static double? MedianLead(IEnumerable<Deploy> deploys) =>
         Median(deploys.Where(d => d.LeadTimeSec is not null).Select(d => d.LeadTimeSec!.Value));
 
-    /// <summary>The middle value, or null when there are none.</summary>
     public static double? Median(IEnumerable<double> values)
     {
         var sorted = values.Order().ToList();
@@ -323,8 +299,6 @@ public static class Deployments
         };
     }
 
-    // --- tables --------------------------------------------------------------
-
     private static List<AppRow> BuildApps(List<Deploy> current)
     {
         // Newest first, so each group's first is its last deploy.
@@ -346,8 +320,6 @@ public static class Deployments
             })
             .OrderByDescending(r => r.Last.When)];
     }
-
-    // --- charts --------------------------------------------------------------
 
     private static Calendar BuildCalendar(IReadOnlyList<Deploy> deploys, DateTimeOffset now)
     {

@@ -3,23 +3,14 @@ using System.Text;
 
 namespace Obsview;
 
-/// <summary>
-/// Inline SVG sparklines for the stat tiles, drawn server-side. A tile is too
-/// small for a chart library to earn its keep, and a path string in the HTML
-/// paints with the first byte rather than after a script runs.
-/// </summary>
+/// <summary>Drawn server-side: a path in the HTML paints with the first byte rather than after a script.</summary>
 public static class Sparkline
 {
     public const int Width = 120;
     public const int Height = 32;
     private const int Pad = 2;
 
-    /// <summary>
-    /// An SVG path <c>d</c> through <paramref name="values"/>, left to right,
-    /// with gaps where a value is null. Empty when there are fewer than two
-    /// points to draw a line between. A flat series sits on the middle line
-    /// rather than the floor, so "always 3" does not read as "always 0".
-    /// </summary>
+    /// <summary>A flat series sits on the middle line, so "always 3" does not read as "always 0".</summary>
     public static string Path(IReadOnlyList<double?> values, int width = Width, int height = Height)
     {
         ArgumentNullException.ThrowIfNull(values);
@@ -63,10 +54,6 @@ public static class Sparkline
     public static string Path(IEnumerable<double> values) => Path(values.Select(v => (double?)v).ToList());
 }
 
-/// <summary>
-/// Number formats as the pages write them, culture-invariant, matching what
-/// the Python app printed (so links, figures and tests read the same).
-/// </summary>
 public static class Fmt
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
@@ -79,13 +66,11 @@ public static class Fmt
     public static string Grouped(double value, int decimals) =>
         Math.Round(value, decimals, MidpointRounding.ToEven).ToString("N" + decimals.ToString(Invariant), Invariant);
 
-    /// <summary>An integer with thousands separators.</summary>
     public static string Count(long value) => value.ToString("N0", Invariant);
 
     /// <summary>An integer with its sign: <c>+3</c>, <c>0</c> as <c>+0</c>, <c>-2</c>.</summary>
     public static string WithSign(long value) => (value >= 0 ? "+" : "") + value.ToString(Invariant);
 
-    /// <summary>A signed fixed-point number: <c>+1.5</c>, <c>-0.3</c>.</summary>
     public static string WithSign(double value, int decimals)
     {
         var text = Fixed(value, decimals);

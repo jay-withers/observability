@@ -1,16 +1,6 @@
 name: schedule-costs
 
-# Daily cost feed: scripts/check-costs.sh reads the last seven days of cost
-# per resource and service from Cost Management, and this posts them to
-# the platform's Costs_CL table for obsview's Costs view. Seven days each
-# run because Azure revises a day for about three afterwards.
-#
-# The feed reports on itself as one OpsEvents_CL `cost-feed` row, `ok` or
-# `failed`, so a broken feed raises the platform's ops_event_bad alert rather
-# than leaving the dashboard quietly stale.
-#
-# Runs in `dev` as this repo's identity: subscription Reader reads costs, and
-# `send_events` lets it post.
+# Daily cost feed into Costs_CL; seven days each run because Azure revises a day for about three.
 on:
   schedule:
     - cron: "13 4 * * *"
@@ -54,9 +44,7 @@ jobs:
           jq -r '"Seven days: \(length) row(s), \(map(.Cost) | add // 0 | . * 100 | round / 100) \(.[0].Currency // "")."' \
             "$RUNNER_TEMP/costs.json" >> "$GITHUB_STEP_SUMMARY"
 
-      # Without a login there is no way to post, so that failure shows only as
-      # a red run, and ops_events_silent would not notice one quiet feed. The
-      # cost-feed row covers everything after it.
+      # Without a login there is no way to post, and ops_events_silent would not notice one quiet feed.
       - name: Record the feed's outcome
         if: always() && steps.login.outcome == 'success'
         env:

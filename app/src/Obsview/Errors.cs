@@ -4,7 +4,6 @@ namespace Obsview;
 
 public sealed record ErrorLine(DateTimeOffset When, string Workload, string Message);
 
-/// <summary>One kind of error from one workload: how often, first and last seen, and a sample.</summary>
 public sealed class ErrorGroup(string workload, string signature, string sample, int count, DateTimeOffset first, DateTimeOffset last)
 {
     public string Workload { get; } = workload;
@@ -21,29 +20,12 @@ public sealed class ErrorGroup(string workload, string signature, string sample,
 }
 
 /// <summary>
-/// App errors, from Container Apps' console logs. Every app and job writes
-/// stdout and stderr to <c>ContainerAppConsoleLogs_CL</c>. A line is an error
-/// when it carries an <c>ERROR</c> or <c>CRITICAL</c> level, or is an
-/// access-log line with a 5xx status. A traceback's own lines are left out:
-/// the <c>ERROR</c> line before it names the error, and each frame is a row
-/// of its own.
-///
-/// The query returns each workload's newest lines raw, capped per workload so
-/// one crash loop can't crowd every other app out, with the workload's true
-/// total alongside. Grouping is done here, so the rule for "the same error"
-/// is tested: the first line with UUIDs, hex ids, numbers and quoted values
-/// masked. Read through a fuzzy union with an empty datatable, as the
-/// failed-runs query is, so a workspace with no console logs yet answers with
-/// no rows. Job rows name the job in <c>ContainerJobName_s</c>, read with
-/// <c>column_ifexists</c> in case the table has no job rows yet.
+/// Grouping is done here, not in KQL, so the rule for "the same error" is tested. Lines are
+/// capped per workload so one crash loop can't crowd every other app out.
 /// </summary>
 public static partial class Errors
 {
-    /// <summary>
-    /// The most lines fetched per workload: a crash loop logs the same error
-    /// thousands of times. Written into the KQL as a literal; a test keeps
-    /// the two in step.
-    /// </summary>
+    /// <summary>Written into the KQL as a literal; a test keeps the two in step.</summary>
     public const int PerWorkload = 300;
 
     public const string Kql = """
@@ -77,7 +59,6 @@ public static partial class Errors
     [GeneratedRegex("'[^']*'|\"[^\"]*\"")]
     private static partial Regex Quoted();
 
-    /// <summary>A leading timestamp, as many loggers write one.</summary>
     [GeneratedRegex(@"^\s*\[?\d{4}-\d\d-\d\d[T ][\d:.,]+Z?\]?\s*")]
     private static partial Regex Stamp();
 
@@ -85,12 +66,7 @@ public static partial class Errors
     [GeneratedRegex("\"(?<method>[A-Z]+) (?<path>[^ ?\"]*)[^\"]*\" (?<status>5\\d\\d)")]
     private static partial Regex Access();
 
-    /// <summary>
-    /// Back to <paramref name="since"/>, the range's first midnight as the
-    /// other views count it, rounded up to five minutes so the cache key holds
-    /// still between loads. Lines before <paramref name="since"/> in that
-    /// margin are dropped by the caller.
-    /// </summary>
+    /// <summary>Rounded up to five minutes so the cache key holds still between loads.</summary>
     public static TimeSpan Window(DateTimeOffset since, DateTimeOffset now)
     {
         const double step = 300;
@@ -102,7 +78,6 @@ public static partial class Errors
     private static string MaskIds(string text) =>
         Digits().Replace(Hex().Replace(Uuid().Replace(text, "…"), "…"), "N");
 
-    /// <summary>Each workload's true count of error lines, past the per-workload cap.</summary>
     public static Dictionary<string, int> Totals(IEnumerable<Row> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -151,7 +126,6 @@ public static partial class Errors
         return masked.Length > 200 ? masked[..200] : masked;
     }
 
-    /// <summary>One group per workload and signature, the most recent first.</summary>
     public static List<ErrorGroup> Group(IEnumerable<ErrorLine> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);

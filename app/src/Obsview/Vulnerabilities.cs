@@ -2,11 +2,7 @@ using System.Text.Json;
 
 namespace Obsview;
 
-/// <summary>
-/// One row of <c>Vulnerabilities_CL</c>: a finding, an accepted waiver, a
-/// repo's <c>none</c> or <c>unscanned</c> row, or a run's closing
-/// <c>run-complete</c> row.
-/// </summary>
+/// <summary>One row of <c>Vulnerabilities_CL</c>: a finding, a waiver, or a none/unscanned/run-complete marker.</summary>
 public sealed record Finding(
     DateTimeOffset When,
     string Repo,
@@ -28,7 +24,6 @@ public sealed record Finding(
     /// <summary>A waiver (a checkov skip): listed apart, never counted as open.</summary>
     public bool Accepted => State == "accepted";
 
-    /// <summary>The repo's "read, nothing found" marker, not a finding.</summary>
     public bool None => Tool == "none";
 
     /// <summary>The repo's "code scanning and Dependabot both off" marker: never clean.</summary>
@@ -37,7 +32,6 @@ public sealed record Finding(
     /// <summary>The run's last row, which lands only if every row before it did.</summary>
     public bool Sentinel => Tool == Vulnerabilities.RunComplete;
 
-    /// <summary>What to call it: the CVE or advisory when there is one, else the rule.</summary>
     public string Id => CveId.Length > 0 ? CveId : RuleId;
 
     public int Rank => Vulnerabilities.Rank(Severity);
@@ -47,26 +41,11 @@ public sealed record Finding(
 
     public bool NoReason => Accepted && Summary is "" or Vulnerabilities.NoReason;
 
-    /// <summary>
-    /// A Trivy CVE with no fixed version published upstream: nothing to do
-    /// but wait for one, so it is shown as background, never as the
-    /// headline. It must name a CVE or advisory: Trivy's secret and
-    /// misconfiguration findings have no fixed version either, and a key
-    /// baked into an image is to act on. Every other open finding (a Trivy
-    /// CVE with a fix, any CodeQL, Dependabot or other tool's alert) is
-    /// actionable.
-    /// </summary>
+    /// <summary>A Trivy CVE with no upstream fix. It must name a CVE: secret and misconfiguration findings have no fix either but are to act on.</summary>
     public bool WaitingUpstream => Tool == "trivy" && CveId.Length > 0 && !Fixable && !Accepted;
 }
 
-/// <summary>
-/// One repo's findings from the latest run: open ones worst first, and its
-/// waivers apart. The open ones split into <see cref="Actionable"/> and
-/// <see cref="Waiting"/> (upstream, <see cref="Finding.WaitingUpstream"/>);
-/// the tile, badge and order go by the actionable ones. <paramref name="Unscanned"/>:
-/// code scanning and Dependabot are both off, so no findings means nothing
-/// was looked at, not clean.
-/// </summary>
+/// <summary><paramref name="Unscanned"/>: both sources are off, so no findings means nothing was looked at, not clean.</summary>
 public sealed record RepoSecurity(
     string Repo,
     string Title,
@@ -75,14 +54,9 @@ public sealed record RepoSecurity(
     IReadOnlyDictionary<string, int> ByTool,
     bool Unscanned = false)
 {
-    /// <summary>
-    /// The open findings someone can act on now, worst first. Computed from
-    /// <see cref="Open"/> on each read, so a <c>with</c> copy and record
-    /// equality follow it: a repo's findings are a few thousand at most.
-    /// </summary>
+    /// <summary>Computed on each read so a <c>with</c> copy follows <see cref="Open"/>; a repo has a few thousand findings at most.</summary>
     public IReadOnlyList<Finding> Actionable => [.. Open.Where(f => !f.WaitingUpstream)];
 
-    /// <summary>The open findings waiting on an upstream fix, worst first, computed as <see cref="Actionable"/> is.</summary>
     public IReadOnlyList<Finding> Waiting => [.. Open.Where(f => f.WaitingUpstream)];
 
     public int ActionableCount(string severity) => Actionable.Count(f => f.Severity == severity);
@@ -93,17 +67,12 @@ public sealed record RepoSecurity(
 
     public int Unreasoned => Waivers.Count(w => w.NoReason);
 
-    /// <summary>
-    /// The worst actionable severity, else <c>unscanned</c>, <c>waiting</c>
-    /// (only upstream findings) or <c>clean</c>, in <see cref="Order"/>'s
-    /// precedence. Waivers never raise it.
-    /// </summary>
+    /// <summary>Waivers never raise it.</summary>
     public string Worst => Actionable.Count > 0
         ? Actionable[0].Severity is { Length: > 0 } s ? s : "unknown"
         : Unscanned ? Vulnerabilities.Unscanned
         : Waiting.Count > 0 ? Vulnerabilities.Waiting : Vulnerabilities.Clean;
 
-    /// <summary>What the badge says: the worst actionable severity, "waiting upstream", "not scanned" or "clean".</summary>
     public string Label => Worst switch
     {
         Vulnerabilities.Clean => "clean",
@@ -112,18 +81,11 @@ public sealed record RepoSecurity(
         var w => $"worst {w}",
     };
 
-    /// <summary>
-    /// Sorts repos: any actionable finding above not scanned (something to
-    /// switch on), which is above only waiting upstream, which is above clean.
-    /// </summary>
+    /// <summary>Actionable above unscanned (something to switch on) above only-waiting above clean.</summary>
     internal int Order => Actionable.Count > 0 ? Actionable[0].Rank + 3 : Unscanned ? 2 : Waiting.Count > 0 ? 1 : 0;
 }
 
-/// <summary>
-/// The latest complete feed run's findings, every repo worst first, and
-/// whether that run is stale. <paramref name="Unfinished"/> is the time of a
-/// newer run that never posted its closing row, if there is one.
-/// </summary>
+/// <summary><paramref name="Unfinished"/> is a newer run that never posted its closing row.</summary>
 public sealed record SecurityView(IReadOnlyList<RepoSecurity> Repos, DateTimeOffset? Read, string RunUrl, bool Stale, DateTimeOffset? Unfinished = null)
 {
     /// <summary>Actionable critical findings: those waiting upstream are <see cref="WaitingCritical"/>.</summary>
@@ -148,7 +110,6 @@ public sealed record SecurityView(IReadOnlyList<RepoSecurity> Repos, DateTimeOff
     public RepoSecurity? Find(string repo) => Repos.FirstOrDefault(r => string.Equals(r.Repo, repo, StringComparison.OrdinalIgnoreCase));
 }
 
-/// <summary>A ZAP scan's result for one app: its alerts per risk level.</summary>
 public sealed record DastScan(
     DateTimeOffset When,
     string Target,
@@ -165,52 +126,28 @@ public sealed record DastScan(
     /// <summary>The scan didn't complete (an error, a timeout): its counts say nothing.</summary>
     public bool Failed => Status != "completed";
 
-    /// <summary>The highest risk level with an alert, or <c>clean</c>.</summary>
     public string Worst => Vulnerabilities.RiskLevels.FirstOrDefault(r => Count(r) > 0) ?? Vulnerabilities.Clean;
 }
 
-/// <summary>
-/// The Security view, from <c>Vulnerabilities_CL</c> and security-testing's
-/// scan log lines. <c>schedule-vulnerabilities</c> posts the whole estate's
-/// findings once a day under one <c>RunUrl</c>: open code scanning (Trivy,
-/// CodeQL) and Dependabot alerts, each repo's accepted checkov skips, and a
-/// <c>none</c> row for a repo with nothing, so clean reads apart from unread
-/// (<c>unscanned</c> where both sources are off), and a closing
-/// <c>run-complete</c> row. <b>The latest complete run's rows, estate-wide,
-/// are "now"</b>: the newest run with a closing row, and every other row
-/// ignored, so a fixed alert or an archived repo drops out on the next run,
-/// and a run that died part-way through posting never passes for current
-/// (the page says it didn't finish). Only runs of this repo's workflow
-/// (<see cref="RunPrefix"/>) are read. That run is stale after
-/// <see cref="StaleAfter"/>; the feed's own <c>vuln-feed</c> row on Platform
-/// says why.
-///
-/// No GitHub token reaches this app: GitHub's data arrives only as these rows.
-/// </summary>
+/// <summary>Only the newest run with a closing <c>run-complete</c> row counts, so a run that died part-way never passes for current. No GitHub token reaches this app.</summary>
 public static class Vulnerabilities
 {
     /// <summary>Worst first. A severity not listed ranks with <c>note</c>.</summary>
     public static readonly IReadOnlyList<string> Severities = ["critical", "high", "medium", "low", "note"];
 
-    /// <summary>ZAP's risk levels, worst first, as security-testing's scan.ts names them.</summary>
     public static readonly IReadOnlyList<string> RiskLevels = ["High", "Medium", "Low", "Informational"];
 
     public const string Clean = "clean";
 
     public const string Unscanned = "unscanned";
 
-    /// <summary>A repo whose open findings are all waiting on an upstream fix.</summary>
     public const string Waiting = "waiting";
 
     public const string RunComplete = "run-complete";
 
-    /// <summary>
-    /// The feed's own runs. A row from anywhere else (an identity with
-    /// <c>send_events</c> posting by hand, a local run) is ignored.
-    /// </summary>
+    /// <summary>Rows from anywhere else (a hand post, a local run) are ignored.</summary>
     public const string RunPrefix = "https://github.com/jay-withers/observability/actions/runs/";
 
-    /// <summary>What the feed writes as a skip's summary when its comment gives none.</summary>
     public const string NoReason = "no reason given";
 
     /// <summary>A daily feed's run, stale once a run is missed, as check-heartbeats reads a daily check.</summary>
@@ -225,11 +162,7 @@ public static class Vulnerabilities
     /// <summary>The profile the tiles show: weekly and every app. Active scans are on demand and emailed.</summary>
     public const string Profile = "passive";
 
-    /// <summary>
-    /// Read through a fuzzy union with an empty datatable, as the console
-    /// logs are, so a workspace without the table yet answers with no rows
-    /// rather than "Failed to resolve table".
-    /// </summary>
+    /// <summary>Unioned with an empty datatable so a workspace without the table yet returns no rows, not an error.</summary>
     public const string Kql = """
         union isfuzzy=true Vulnerabilities_CL,
             (datatable(TimeGenerated: datetime, Repo: string, Tool: string, Severity: string, State: string,
@@ -239,26 +172,14 @@ public static class Vulnerabilities
             Location, Summary, AlertUrl, CreatedAt, RunUrl
         """;
 
-    /// <summary>
-    /// security-testing's ZAP jobs in <paramref name="environment"/>, the
-    /// weekly passive one and the on-demand active one: Container Apps names
-    /// a job <c>caj-&lt;project&gt;-&lt;env&gt;-&lt;suffix&gt;</c>.
-    /// </summary>
+    /// <summary>Container Apps names a job <c>caj-&lt;project&gt;-&lt;env&gt;-&lt;suffix&gt;</c>.</summary>
     public static IReadOnlyList<string> ScanJobs(string environment)
     {
         var prefix = Apps.Find("security-testing")!.Prefix;
         return [$"caj-{prefix}-{environment}-zap", $"caj-{prefix}-{environment}-zapfull"];
     }
 
-    /// <summary>
-    /// security-testing's <c>scan_finished</c> lines, one JSON object per
-    /// line on stdout, from its own ZAP jobs only: any other app could print
-    /// a line that looks like one. Read through a fuzzy union with an empty
-    /// datatable, as the errors query is, so a workspace with no console logs
-    /// yet answers with no rows. The job is in <c>ContainerJobName_s</c>,
-    /// read with <c>column_ifexists</c> as the errors query does. The JSON is
-    /// parsed in C#, which checks the job again.
-    /// </summary>
+    /// <summary>Only security-testing's own ZAP jobs: any other app could print a line that looks like one.</summary>
     public static string ZapKql(string environment) =>
         "union isfuzzy=true ContainerAppConsoleLogs_CL,\n"
         + "    (datatable(TimeGenerated: datetime, Log_s: string)[])\n"
@@ -273,14 +194,10 @@ public static class Vulnerabilities
         return i < 0 ? 0 : Severities.Count - 1 - i;
     }
 
-    /// <summary>
-    /// The non-zero parts of a critical and high split ("1 critical", "4
-    /// high"), so a count waiting upstream never reads "0 critical and 0 high".
-    /// </summary>
+    /// <summary>Non-zero parts only, so it never reads "0 critical and 0 high".</summary>
     public static IReadOnlyList<string> CriticalHigh(int critical, int high) =>
         [.. new[] { (critical, "critical"), (high, "high") }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1} {p.Item2}")];
 
-    /// <summary>A run's time as the pages write it: "2026-12-02 04:41 UTC".</summary>
     public static string Stamp(DateTimeOffset when) =>
         when.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -301,7 +218,6 @@ public static class Vulnerabilities
     public static string? SafeLink(string url) =>
         url.StartsWith("https://github.com/", StringComparison.Ordinal) ? url : null;
 
-    /// <summary>The CSS class for a severity's or risk's dot.</summary>
     public static string Tone(string level) => level.ToLowerInvariant() switch
     {
         "critical" => "sev-critical",
@@ -392,11 +308,7 @@ public static class Vulnerabilities
         return new RepoSecurity(repo, Apps.Find(repo) is { } app && app.Slug == repo ? app.Title : repo, open, waivers, byTool, all.Any(f => f.Unscanned));
     }
 
-    /// <summary>
-    /// Each target's latest <see cref="Profile"/> scan, failed ones first, then worst first. A line
-    /// not from one of <see cref="ScanJobs"/>, that isn't JSON, isn't a
-    /// <c>sectest</c> <c>scan_finished</c> event or names no target is skipped.
-    /// </summary>
+    /// <summary>Failed scans first, then worst first.</summary>
     public static List<DastScan> ParseScans(IEnumerable<Row> rows, string environment)
     {
         ArgumentNullException.ThrowIfNull(rows);

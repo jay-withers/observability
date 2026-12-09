@@ -1,12 +1,6 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154 # tmp, out, err, status: set by lib.sh's setup and run
-# scripts/check-heartbeats.sh against a stubbed `az rest`. The KQL is not run
-# here; what is tested is the request and the mapping of its result to rows.
-
-# stub_az <rows-json> [live-jobs-json] [live-repos-json]: answers Resource
-# Graph with the live job names (one by default), Log Analytics with one table
-# and `gh repo list` with the live repo names (two by default), and keeps each
-# request's body and gh's arguments.
+# stub_az <rows-json> [live-jobs-json] [live-repos-json]
 stub_az() {
   export GITHUB_REPOSITORY_OWNER=jay-withers
   jq -cn --argjson names "${3:-[\"health\", \"observability\"]}" '[$names[] | {name: .}]' >"$tmp/repos.json"
@@ -77,7 +71,6 @@ test_heartbeats_lists_the_owners_repos() {
   assert_contains "$(cat "$tmp/gh-args")" "repo list someone-else " "gh repo list owner"
 }
 
-# A GitHub outage still posts the job heartbeats; no drift root reads removed.
 test_heartbeats_gh_failure_skips_removed_roots() {
   stub_az '[]'
   stub gh <<'SH'
@@ -90,9 +83,6 @@ SH
   assert_contains "$err" "gh repo list jay-withers failed" stderr
 }
 
-# A drift root whose repo was renamed (gym-log/terraform after the rename to
-# health), archived or deleted stops writing rows. It reads `removed`, as a
-# deleted job does, not `overdue` for the 30 days until it ages out.
 test_heartbeats_drift_of_a_gone_repo_reads_removed() {
   stub_az '[]'
 
@@ -145,9 +135,7 @@ test_heartbeats_no_rows() {
   assert_eq "$out" "[]" stdout
 }
 
-# Each daily check that writes OpsEvents_CL gets a `check:` heartbeat, so a
-# run that dies before posting goes overdue after 36 hours. The Kinds are
-# listed, not derived: a new daily check goes in that list.
+# The Kinds are listed, not derived: a new daily check goes in that list.
 test_heartbeats_covers_every_daily_check() {
   stub_az '[]'
 

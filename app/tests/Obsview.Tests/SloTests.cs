@@ -190,8 +190,7 @@ public partial class SloTests
     [Fact]
     public void The_window_is_whole_days_so_the_burndown_ends_on_the_budget_left()
     {
-        // Regression: the window was `now - 28d`, so events on the morning of
-        // the 29th day back spent budget the burn-down never showed.
+        // Regression: with `now - 28d`, events early on the 29th day back spent budget the burn-down never showed.
         var start = Slo.WindowStart(Now);
         Assert.Equal(R.At("2026-10-24T00:00:00Z"), start);
         Point[] edge =
@@ -218,8 +217,7 @@ public partial class SloTests
     [Fact]
     public void A_job_run_counts_in_the_window_it_was_created_in()
     {
-        // Regression: `Started` was the first event in the window, so a run
-        // created before it was dated by its completion and counted.
+        // Regression: a run created before the window was dated by its completion and counted.
         Assert.Contains("Started = minif(TimeGenerated, Reason_s == \"SuccessfulCreate\")", Slo.JobsKql, StringComparison.Ordinal);
         Assert.Empty(Slo.ParseJobs([R.Of(("Job", "caj-x-dev-y"), ("Started", null), ("Completed", 1L), ("Failed", 0L))]));
     }

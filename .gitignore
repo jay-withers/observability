@@ -9,10 +9,7 @@
 crash.log
 crash.*.log
 
-# *.tfvars files are committed intentionally (dev/stg/prd environment inputs —
-# see terraform/examples/basic/*.tfvars). Do not put secrets in them; use Azure
-# Key Vault, GitHub Actions secrets, or ARM_* environment variables instead.
-# gitleaks (pre-commit and CI) scans every commit as a backstop.
+# *.tfvars are committed on purpose: never put secrets in them.
 
 # CLI configuration and override files
 .terraformrc

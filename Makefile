@@ -27,13 +27,10 @@ lint: ## Run all pre-commit hooks against every file
 test: app-test ## Test the check scripts (stubbed az, curl, openssl) and the app
 	tests/run.sh
 
-# Warnings as errors, as CI's dotnet.yml builds: the analyzers and code style
-# are the type check and lint.
+# Warnings as errors: the analyzers and code style are the type check and lint.
 typecheck: ## Build the app with warnings as errors (the compiler and analyzers, as CI builds)
 	cd app && dotnet build -warnaserror
 
-# The same build, then the tests, which run on Microsoft.Testing.Platform
-# (app/global.json).
 app-test: ## Build and test the obsview app (app/)
 	cd app && dotnet build -warnaserror
 	cd app && dotnet test --no-build
@@ -41,9 +38,7 @@ app-test: ## Build and test the obsview app (app/)
 app-lint: ## Check the obsview app's formatting (dotnet format, as CI does)
 	cd app && dotnet format --verify-no-changes
 
-# The chart library is not committed (over the large-file limit). Its URL and
-# hash are read from app/Dockerfile's ADD, so the image and `make run`
-# cannot serve different files.
+# The chart library is too big to commit; its URL and hash come from the Dockerfile so both serve the same file.
 ECHARTS_URL = $(shell grep -o 'https://cdn.jsdelivr.net/npm/echarts@[^ ]*' app/Dockerfile)
 ECHARTS_SHA256 = $(shell grep -o 'checksum=sha256:[0-9a-f]*' app/Dockerfile | cut -d: -f2)
 
@@ -54,9 +49,7 @@ app-vendor: ## Fetch the pinned chart library (as app/Dockerfile pins it) into a
 	curl -fsSL -o app/vendor/echarts.min.js $(ECHARTS_URL)
 	echo "$(ECHARTS_SHA256)  app/vendor/echarts.min.js" | sha256sum -c -
 
-# No WORKSPACE_ID means demo data, so this works with no Azure at all. Set
-# WORKSPACE_ID (the workspace's customer ID) in .env (see .env.example), after
-# `az login`, to read the real tables as yourself.
+# No WORKSPACE_ID means demo data, so this works with no Azure at all.
 PORT ?= 8000
 run: ## Serve the app on PORT (demo data unless .env sets WORKSPACE_ID)
 	@test -f app/vendor/echarts.min.js || $(MAKE) app-vendor
@@ -75,9 +68,7 @@ validate: ## terraform init (no backend) + validate
 plan: init ## terraform plan (ENV=dev)
 	terraform -chdir=$(TF_DIR) plan -var-file=environments/$(ENV).tfvars
 
-# Only the first apply is local: it creates the resource group and the
-# workspace role assignment, which cd-terraform's identity cannot. After that,
-# run cd-terraform from the Actions tab.
+# Only the first apply is local: it creates the role assignment cd-terraform's identity cannot.
 apply: init ## terraform apply (ENV=dev). Local for the first apply only
 	terraform -chdir=$(TF_DIR) apply -var-file=environments/$(ENV).tfvars
 
@@ -92,15 +83,8 @@ push: ## Push the image to ghcr.io (needs write:packages)
 	gh auth token | docker login ghcr.io -u $$(gh api user --jq .login) --password-stdin
 	docker push $(IMAGE_REGISTRY)/obsview:$(IMAGE_TAG)
 
-# A bare `make deploy` is a hard error: the default tag is whatever commit is
-# checked out, which may never have been pushed.
-#
-# **This sets the whole env** (`--replace-env-vars`, where health uses
-# --set-env-vars), which Terraform ignores:
-# IMAGE_TAG changes every release, so it can't be Terraform's. The rest come
-# from Terraform's outputs, so this is the one place the env is written down.
-# Replacing rather than adding is also what cleared Grafana's GF_* values at
-# the cutover. A new setting goes here, and lands on the next deploy.
+# The default tag may never have been pushed, so IMAGE_TAG is required.
+# This replaces the whole env, which Terraform ignores: IMAGE_TAG changes every release.
 deploy: ## Roll an image tag onto obsview, with its env (IMAGE_TAG required)
 	@if [ -z "$(IMAGE_TAG_EXPLICIT)" ]; then \
 		echo "error: pass a tag explicitly, e.g. make deploy IMAGE_TAG=v0.1.0" >&2; exit 1; fi
@@ -128,8 +112,6 @@ deploy: ## Roll an image tag onto obsview, with its env (IMAGE_TAG required)
 			AZURE_CLIENT_ID="$$client" \
 			APP_PASSCODE=secretref:passcode
 
-# What cd-publish rolls back to when a deploy fails its smoke test: the obsview
-# tag live now, or nothing on the first deploy (the placeholder).
 deployed-tag: ## Print the image tag live on obsview
 	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
 	@az containerapp show \
@@ -138,15 +120,10 @@ deployed-tag: ## Print the image tag live on obsview
 		--query 'properties.template.containers[0].image' -o tsv \
 		| sed -n 's|^$(IMAGE_REGISTRY)/obsview:||p'
 
-# The smoke test is jay-withers/workflows' scripts/smoke.sh, fetched at the
-# commit cd-publish pins container-apps-deploy.yml to: one copy for every app
-# repo, the same version in CI and in a local run, and Renovate's bump of that
-# pin moves it.
+# Fetched at the commit cd-publish pins container-apps-deploy.yml to, so CI and local runs match.
 WORKFLOWS_SHA = $(shell sed -n 's|.*container-apps-deploy\.yml@\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/cd-publish.yml | head -n 1)
 SMOKE_SH_URL = https://raw.githubusercontent.com/jay-withers/workflows/$(WORKFLOWS_SHA)/scripts/smoke.sh
 
-# The app repos' shared smoke test: /healthz must report IMAGE_TAG, then
-# /readyz (which queries the workspace) must answer 200.
 smoke: ## Check IMAGE_TAG is live on obsview and it can read the workspace (IMAGE_TAG required)
 	@if [ -z "$(IMAGE_TAG_EXPLICIT)" ]; then \
 		echo "error: pass the tag to check, e.g. make smoke IMAGE_TAG=v0.1.0" >&2; exit 1; fi
@@ -171,11 +148,8 @@ dns: ## Print the DNS records the custom domain needs
 		echo "CNAME  $$label  ->  $$(terraform -chdir=$(TF_DIR) output -raw default_url | sed 's|^https://||')"; \
 		echo "TXT    asuid.$$label  ->  $$(terraform -chdir=$(TF_DIR) output -raw custom_domain_verification_id)"
 
-# The apply cannot finish the binding itself: ARM needs the managed
-# certificate's id in the bind request and the provider has no field to put it
-# in (hashicorp/terraform-provider-azurerm#27362, open). Run this after any
-# apply that created or recreated the custom domain or the certificate. A plan
-# afterwards reports no diff.
+# The provider can't send the certificate id in the bind (azurerm#27362), so run this after any
+# apply that recreated the custom domain or certificate.
 bind-domain: ## Finish binding the managed certificate (manual, see #27362)
 	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
 	@host="$$(terraform -chdir=$(TF_DIR) output -raw custom_domain_name)"; \
@@ -195,9 +169,6 @@ logs: ## Tail obsview's logs
 		--resource-group "$$(terraform -chdir=$(TF_DIR) output -raw resource_group_name)" \
 		--container obsview --follow
 
-# Nothing to set by hand, unlike the apps with a Key Vault: obsview has none
-# (CLAUDE.md), and its one secret, the passcode, is generated by Terraform and
-# reaches the container as a Container Apps secret.
 secrets: ## Print how obsview's secrets are set (Terraform generates the passcode)
 	@echo "obsview has no Key Vault and nothing to set by hand: Terraform generates the passcode"
 	@echo "and stores it as the Container Apps secret 'passcode' (APP_PASSCODE). make passcode prints it."
@@ -216,8 +187,7 @@ sessions: ## Print the session-resource rows schedule-session-resources.yml woul
 costs: ## Print the Costs_CL rows schedule-costs.yml would record
 	scripts/check-costs.sh "$$(az account show --query id -o tsv)"
 
-# As yourself: your `gh` token reads the alerts of every repo you can admin,
-# which for the owner is all of them.
+# Your own `gh` token, which for the owner reads every repo's alerts.
 vulns: ## Print the Vulnerabilities_CL rows schedule-vulnerabilities.yml would record
 	GH_TOKEN="$$(gh auth token)" scripts/check-vulnerabilities.sh jay-withers
 
