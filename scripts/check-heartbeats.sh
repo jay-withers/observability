@@ -24,9 +24,11 @@ if [[ "$live" == "[]" ]]; then
 fi
 
 owner="${GITHUB_REPOSITORY_OWNER:-jay-withers}"
+# A repo tagged `gcp` posts no drift rows any more, so it counts as gone.
 # A GitHub outage shouldn't cost the job heartbeats: without the list, no drift root reads `removed`.
 repos_known=true
-if ! repos="$(gh repo list "$owner" --no-archived --limit 1000 --json name | jq -c '[.[].name]')"; then
+if ! repos="$(gh repo list "$owner" --no-archived --limit 1000 --json name,repositoryTopics |
+  jq -c '[.[] | select(any(.repositoryTopics[]?; .name == "gcp") | not) | .name]')"; then
   echo "gh repo list $owner failed; no drift root is marked removed this run" >&2
   repos_known=false repos='[]'
 elif [[ "$repos" == "[]" ]]; then
@@ -70,7 +72,7 @@ let checks = OpsEvents_CL
   | project Name = strcat("check: ", Check),
       Status = case(removed, "removed", now() - lastrow > 36h, "overdue", "ok"),
       Detail = iff(removed,
-        strcat("Its repo no longer exists under that name. Last row ", format_datetime(lastrow, "yyyy-MM-dd HH:mm"),
+        strcat("Its repo has left Azure or no longer exists under that name. Last row ", format_datetime(lastrow, "yyyy-MM-dd HH:mm"),
           " UTC; listed until it ages out of 30 days of rows."),
         strcat("Last row ", format_datetime(lastrow, "yyyy-MM-dd HH:mm"),
           " UTC. Overdue after 36h (a daily check)."));
