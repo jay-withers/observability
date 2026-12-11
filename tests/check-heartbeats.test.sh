@@ -63,6 +63,18 @@ test_heartbeats_passes_live_repos_to_kql() {
     $'let repos = dynamic(["health","observability"]);\nlet repos_known = true;' "second and third KQL lines"
 }
 
+# A repo on Google Cloud posts no drift rows, so its old ones must not read overdue.
+test_heartbeats_leaves_out_repos_on_gcp() {
+  stub_az '[]'
+  stub gh <<'SH'
+printf '[{"name":"health","repositoryTopics":[{"name":"gcp"}]},{"name":"career","repositoryTopics":[{"name":"azure"}]},{"name":"renovate","repositoryTopics":null}]'
+SH
+
+  run "$ROOT/scripts/check-heartbeats.sh" ws-123 sub-1
+  assert_eq "$status" 0 status
+  assert_eq "$(jq -r .query "$tmp/body" | sed -n 2p)" 'let repos = dynamic(["career","renovate"]);' repos
+}
+
 test_heartbeats_lists_the_owners_repos() {
   stub_az '[]'
   export GITHUB_REPOSITORY_OWNER=someone-else

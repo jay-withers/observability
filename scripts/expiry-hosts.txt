@@ -3,5 +3,5 @@
 finances.jaywithers.uk
 marketagent.jaywithers.uk
 observability.jaywithers.uk
-# Served by Cloudflare's edge (a Tunnel to the home PC), which renews it.
+# On Google Cloud Run, which renews it.
 health.jaywithers.uk
