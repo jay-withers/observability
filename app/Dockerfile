@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Builder and runtime must stay at the same version, and the runtime's major.minor equal to mise.toml's dotnet SDK.
-FROM ghcr.io/jay-withers/dev-containers/dotnet-app-builder:v0.25.60@sha256:98d03fbe595e8315234bebbc43593df5d4e22d80ea3d68eddd63792c2051e485 AS builder
+FROM ghcr.io/jay-withers/dev-containers/dotnet-app-builder:v0.25.68@sha256:16996b3fbffe561fbf8c96830f640044d37db84c16ec67bc53e42ae3b0e1c2aa AS builder
 
 WORKDIR /src
 
@@ -20,7 +20,7 @@ ADD --checksum=sha256:bf4a223524e40b77c304bec67e1222cf551f14880cf42c69dc046558e1
 RUN chmod 0755 /vendor && chmod 0644 /vendor/echarts.min.js
 
 
-FROM ghcr.io/jay-withers/dev-containers/dotnet-app:v0.25.60@sha256:89221720cb4af1e47f870b6578091c061257139e5ca5600a6cee7111269d04ea
+FROM ghcr.io/jay-withers/dev-containers/dotnet-app:v0.25.68@sha256:bea79b459dc9127c01825a7705f80c04bf99d0b6610fba2c0bceef1315e754e0
 
 LABEL org.opencontainers.image.source="https://github.com/jay-withers/observability"
 
