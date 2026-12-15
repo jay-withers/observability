@@ -1,11 +1,11 @@
 [tools]
-python = "3.15.2"
+python = "3.15.3"
 # Its major.minor must match the dotnet-app image's runtime; container-build checks.
-dotnet = "11.0.100"
+dotnet = "11.0.101"
 pre-commit = "4.7.0"
 # actionlint lints workflow run: blocks with it, and silently skips them without it.
 shellcheck = "0.12.0"
-hadolint = "2.15.1"
+hadolint = "2.16.1"
 terraform = "1.17.2"
 tflint = "0.66.0"
 terraform-docs = "0.25.1"
