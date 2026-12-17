@@ -96,7 +96,7 @@ public partial class RoutesTests
     [Fact]
     public async Task Shipped_dates_by_release_when_no_deploy_is_recorded_at_all()
     {
-        var html = await DeliveryPage("/delivery/shipped", [DeliveryTests.Row("finances", "feat", 2, "v1.0.0", 2)]);
+        var html = await DeliveryPage("/delivery/shipped", [DeliveryTests.Row("career", "feat", 2, "v1.0.0", 2)]);
         Assert.Contains("<strong>No deploys recorded.</strong>", html, StringComparison.Ordinal);
         Assert.Equal("1", Figures(html)["Features"]);
     }
@@ -110,7 +110,7 @@ public partial class RoutesTests
         Assert.DoesNotContain("Deploys unavailable<", await DeliveryWithout("nothing", path), StringComparison.Ordinal);
         Assert.Matches("Deploys unavailable\\.?</(span|strong)>", await DeliveryWithout("Deployments_CL", path));
 
-        var none = await DeliveryPage(path, [DeliveryTests.Row("finances", "feat", 2, "v1.0.0", 2)]);
+        var none = await DeliveryPage(path, [DeliveryTests.Row("career", "feat", 2, "v1.0.0", 2)]);
         Assert.Matches("No deploys recorded\\.?</(span|strong)>", none);
         Assert.DoesNotContain("0 still to go out", none, StringComparison.Ordinal);
     }

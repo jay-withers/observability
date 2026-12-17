@@ -8,7 +8,6 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
     private static readonly (string Repo, string App)[] DeployApps =
     [
         ("health", "health"),
-        ("finances", "finances"),
         ("career", "career"),
         ("observability", "obsview"),
         ("repo-agent", "repoagent"),
@@ -21,9 +20,8 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         "caj-gymlog-dev-garmin",
         "caj-gymlog-dev-insight",
         "caj-gymlog-dev-backup",
-        "caj-finances-dev-backup",
-        "caj-finances-dev-digest",
         "caj-career-dev-backup",
+        "caj-career-dev-digest",
         "caj-marketagent-dev-daily-summary",
         "caj-repoagent-dev-scan",
         "caj-sectest-dev-zap",
@@ -36,7 +34,6 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         "cloudflare/terraform",
         "github-repos/terraform",
         "health/terraform",
-        "finances/terraform",
         "career/terraform",
         "market-agent/terraform",
         "observability/terraform",
@@ -45,7 +42,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
     private static readonly string[] Hosts =
     [
         "health.jaywithers.uk",
-        "finances.jaywithers.uk",
+        "career.jaywithers.uk",
         "marketagent.jaywithers.uk",
         "observability.jaywithers.uk",
     ];
@@ -62,7 +59,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         ("rg-platform-dev", "Storage", "stplatformdev", 0.04),
         ("rg-gymlog-dev", "Storage", "stgymlogdev", 0.02),
         ("rg-gymlog-dev", "Key Vault", "kv-gymlog-dev", 0.01),
-        ("rg-finances-dev", "Azure Database for PostgreSQL", "psql-finances-dev", 0.42),
+        ("rg-career-dev", "Azure Container Apps", "ca-career-dev", 0.42),
         ("rg-career-dev", "Storage", "stcareerdev", 0.02),
         ("rg-marketagent-dev", "Azure Container Apps", "ca-marketagent-dev", 0.31),
         ("rg-marketagent-dev", "Storage", "stmarketagentdev", 0.05),
@@ -76,17 +73,16 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         ("ca-gymlog-dev", "ERROR:    Exception in ASGI application", 0.6),
         ("ca-gymlog-dev", "INFO:     10.0.0.4:5123 - \"GET /sessions/{n} HTTP/1.1\" 500 Internal Server Error", 0.5),
         ("caj-gymlog-dev-garmin", "ERROR garmin: login failed (HTTP 429), retrying in {n}s", 0.4),
-        ("ca-finances-dev", "ERROR sqlalchemy.pool: connection {n} was closed by the server", 0.2),
+        ("ca-career-dev", "ERROR sources: job board {n} timed out", 0.2),
         ("ca-marketagent-dev", "CRITICAL risk: order {n} rejected: position limit exceeded", 0.15),
         ("caj-repoagent-dev-scan", "ERROR github: 502 Bad Gateway from api.github.com", 0.3),
     ];
 
-    /// <summary>Finances had a bad evening and market-agent's api is slow; the rest are healthy.</summary>
+    /// <summary>Career had a bad evening and market-agent's api is slow; the rest are healthy.</summary>
     private static readonly (string Workload, int Most, double ErrorRate, double SlowRate)[] Web =
     [
         ("ca-gymlog-dev", 40, 0.002, 0.02),
-        ("ca-finances-dev", 25, 0.001, 0.02),
-        ("ca-career-dev", 10, 0.0, 0.03),
+        ("ca-career-dev", 25, 0.001, 0.02),
         ("ca-marketagent-dev-api", 30, 0.001, 0.09),
         ("ca-marketagent-dev-dashboard", 15, 0.0, 0.03),
         ("ca-observability-dev", 12, 0.0, 0.03),
@@ -327,13 +323,12 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             ("dev-containers", "trivy", "critical", "open", "CVE-2026-31337", "CVE-2026-31337", "libssl3", true, "ghcr.io/jay-withers/dev-containers/python-app: libssl3", "openssl: heap overflow in X.509 parsing", $"{gh}/dev-containers/security/code-scanning/41"),
             ("dev-containers", "trivy", "medium", "open", "CVE-2026-2200", "CVE-2026-2200", "zlib1g", false, "ghcr.io/jay-withers/dev-containers/python-app: zlib1g", "zlib: out-of-bounds read", $"{gh}/dev-containers/security/code-scanning/42"),
             ("security-testing", "trivy", "high", "open", "CVE-2026-5150", "CVE-2026-5150", "libexpat1", false, "ghcr.io/jay-withers/security-testing/sectest: libexpat1", "expat: stack exhaustion in nested entities", $"{gh}/security-testing/security/code-scanning/5"),
-            ("finances", "dependabot", "high", "open", "GHSA-aaaa-bbbb-cccc", "CVE-2026-4100", "sqlalchemy", true, "uv.lock", "SQL injection through a crafted order_by", $"{gh}/finances/security/dependabot/11"),
-            ("finances", "dependabot", "high", "open", "GHSA-dddd-eeee-ffff", "", "python-multipart", false, "uv.lock", "Denial of service on multipart parsing", $"{gh}/finances/security/dependabot/12"),
+            ("career", "dependabot", "high", "open", "GHSA-aaaa-bbbb-cccc", "CVE-2026-4100", "sqlalchemy", true, "uv.lock", "SQL injection through a crafted order_by", $"{gh}/career/security/dependabot/11"),
+            ("career", "dependabot", "high", "open", "GHSA-dddd-eeee-ffff", "", "python-multipart", false, "uv.lock", "Denial of service on multipart parsing", $"{gh}/career/security/dependabot/12"),
             ("health", "codeql", "note", "open", "py/unused-import", "", "", false, "app/health/main.py:12", "Unused import", $"{gh}/health/security/code-scanning/7"),
             ("market-agent", "checkov", "waived", "accepted", "CKV_AZURE_42", "", "", false, "terraform/main.key-vault.tf:9", "purge protection deliberately off, see below.", $"{gh}/market-agent/blob/abc1234/terraform/main.key-vault.tf#L9"),
             ("market-agent", "checkov", "waived", "accepted", "CKV_AZURE_206", "", "", false, "terraform/main.storage.tf:13", "no reason given", $"{gh}/market-agent/blob/abc1234/terraform/main.storage.tf#L13"),
             ("github-repos", "checkov", "waived", "accepted", "CKV_GIT_1", "", "", false, "scripts/checkov.sh:25", "every repo this module manages is deliberately public", $"{gh}/github-repos/blob/def5678/scripts/checkov.sh#L25"),
-            ("career", "none", "", "open", "", "", "", false, "", "", ""),
             ("observability", "none", "", "open", "", "", "", false, "", "", ""),
             ("toolchain", "unscanned", "", "open", "", "", "", false, "", "", ""));
         Run(
@@ -389,7 +384,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         Add("workflows", "fix", "fix: quote the release tag", now.AddHours(-4));
         (string Repo, string Severity, double Days)[] fixes =
         [
-            ("health", "critical", 0.4), ("health", "high", 3), ("finances", "high", 5), ("career", "high", 2),
+            ("health", "critical", 0.4), ("health", "high", 3), ("career", "high", 5), ("career", "high", 2),
             ("market-agent", "critical", 1.5), ("observability", "high", 9), ("repo-agent", "high", 12),
             ("security-testing", "high", 24), ("security-testing", "high", 41),
         ];
@@ -425,12 +420,12 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         return
         [
             Line(scanned, "ca-gymlog-dev", "passive", 0, 2, 3, 5),
-            Line(scanned.AddMinutes(9), "ca-finances-dev", "passive", 0, 0, 0, 4),
+            Line(scanned.AddMinutes(9), "ca-career-dev", "passive", 0, 0, 0, 4),
             Line(scanned.AddMinutes(17), "ca-marketagent-dev-api", "passive", 0, 0, 1, 2),
             Line(scanned.AddMinutes(25), "ca-observability-dev", "passive", 0, 0, 0, 3),
             Line(scanned.AddDays(-7), "ca-gymlog-dev", "passive", 0, 3, 3, 5),
-            Line(scanned.AddMinutes(33), "ca-career-dev", "passive", 0, 0, 0, 0, status: "error"),
-            Line(now.AddDays(-1), "ca-finances-dev", "active", 1, 0, 0, 0, job: "caj-sectest-dev-zapfull"),
+            Line(scanned.AddMinutes(33), "ca-marketagent-dev-dashboard", "passive", 0, 0, 0, 0, status: "error"),
+            Line(now.AddDays(-1), "ca-career-dev", "active", 1, 0, 0, 0, job: "caj-sectest-dev-zapfull"),
             Line(now.AddDays(-1), "ca-gymlog-dev", "passive", 0, 0, 0, 0, job: "caj-gymlog-dev-garmin"),
         ];
     }
@@ -438,7 +433,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
     private static List<Row> FailedRunRows(DateTimeOffset now) =>
     [
         Make(("Job", "caj-sectest-dev-zap"), ("Reason", "BackoffLimitExceeded"), ("Failures", 3L), ("LastFailure", now.AddHours(-30)), ("Sample", "Job has reached the specified backoff limit")),
-        Make(("Job", "ca-finances-dev"), ("Reason", "ContainerCrashing"), ("Failures", 2L), ("LastFailure", now.AddDays(-2)), ("Sample", "Container 'finances' was terminated with exit code 3")),
+        Make(("Job", "ca-career-dev"), ("Reason", "ContainerCrashing"), ("Failures", 2L), ("LastFailure", now.AddDays(-2)), ("Sample", "Container 'career' was terminated with exit code 3")),
         Make(("Job", "caj-gymlog-dev-garmin"), ("Reason", "ContainerCrashing"), ("Failures", 1L), ("LastFailure", now.AddDays(-4)), ("Sample", "Container 'gymlog' was terminated with exit code 1")),
     ];
 
@@ -525,7 +520,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
                 }
 
                 var errors = Enumerable.Range(0, total).Count(_ => rng.NextDouble() < errorRate);
-                if (workload == "ca-finances-dev" && back >= (4 * 24) - 3 && back <= 4 * 24)
+                if (workload == "ca-career-dev" && back >= (4 * 24) - 3 && back <= 4 * 24)
                 {
                     errors = total / 2; // the bad evening
                 }

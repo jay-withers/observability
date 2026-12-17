@@ -187,7 +187,7 @@ public partial class RoutesTests
         var ops = new (string Kind, string Name, string Status)[]
         {
             ("heartbeat", "caj-gymlog-dev-backup", "overdue"), // health's
-            ("drift", "finances/terraform", "drifted"), // finances'
+            ("drift", "career/terraform", "drifted"), // career'
             ("drift", "azure-landingzone/hub", "drifted"), // the platform's
             ("session", "vm", "ok"),
             ("cost-feed", "Costs_CL", "ok"),
@@ -195,7 +195,7 @@ public partial class RoutesTests
             ("delivery-feed", "Delivery_CL", "ok"),
         }.Select(e => R.Of(("TimeGenerated", now), ("Kind", e.Kind), ("Name", e.Name), ("Status", e.Status), ("Detail", ""))).ToList();
         // The last is a repo no longer listed: on no app's tile, so not in the sum.
-        var deploys = new[] { "health", "finances", "retired-app" }.Select(r => R.Of(("TimeGenerated", now), ("Repo", r), ("Outcome", "success"))).ToList();
+        var deploys = new[] { "health", "career", "retired-app" }.Select(r => R.Of(("TimeGenerated", now), ("Repo", r), ("Outcome", "success"))).ToList();
         List<Row> errors =
         [
             R.Of(("Workload", "ca-gymlog-dev"), ("Total", 4L), ("TimeGenerated", now), ("Log_s", "ERROR x")),

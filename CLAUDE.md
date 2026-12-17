@@ -40,7 +40,7 @@ and workspace resolved by name, never by remote state.
   and `app.js` draws the charts. Tests run on Microsoft.Testing.Platform
   (`app/global.json`), as workflows' `dotnet.yml` requires.
 - **The demo's numbers changed with the port**: it is seeded `System.Random`,
-  not Python's, so the same shapes (the late scanner, Finances' bad evening,
+  not Python's, so the same shapes (the late scanner, career's bad evening,
   market-agent's slow api) with different figures. Nothing reads them but
   screenshots and the route tests, which assert shapes, not figures.
 - **The passcode is a container app secret from `random_password`**

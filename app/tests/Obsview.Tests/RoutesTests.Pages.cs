@@ -145,7 +145,7 @@ public partial class RoutesTests
         Assert.Contains("rg-platform-dev", html, StringComparison.Ordinal);
         Assert.DoesNotContain("health/terraform", html, StringComparison.Ordinal);
         Assert.DoesNotContain("caj-gymlog-dev-backup", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("rg-finances-dev", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("rg-career-dev", html, StringComparison.Ordinal);
         // The budget is the subscription's: its card is on Overall only.
         Assert.DoesNotContain("Forecast to month end", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Forecast to month end", await Text(client, "/apps/health"), StringComparison.Ordinal);

@@ -49,12 +49,12 @@ public class AppsTests
                 Event("drift", "health-extra/terraform"),
                 Event("drift", "azure-landingzone/hub"),
                 Event("heartbeat", "caj-gymlog-dev-backup"),
-                Event("heartbeat", "caj-finances-dev-backup"),
+                Event("heartbeat", "caj-career-dev-backup"),
                 Event("heartbeat", "check: drift gym-log/terraform"),
                 Event("heartbeat", "check: expiry"),
                 Event("heartbeat", "Deployments_CL"),
                 Event("expiry", "health.jaywithers.uk"),
-                Event("expiry", "finances.jaywithers.uk"),
+                Event("expiry", "career.jaywithers.uk"),
                 Event("session", "bastion"),
                 Event("cost-feed", "Costs_CL")));
 
@@ -90,7 +90,7 @@ public class AppsTests
             R.Of(("TimeGenerated", Now.AddHours(-1)), ("Repo", "health"), ("Outcome", "success")),
             R.Of(("TimeGenerated", Now.AddHours(-2)), ("Repo", "health"), ("Outcome", "failed")),
             R.Of(("TimeGenerated", Now.AddDays(-9)), ("Repo", "health"), ("Outcome", "success")),
-            R.Of(("TimeGenerated", Now), ("Repo", "finances"), ("Outcome", "success")),
+            R.Of(("TimeGenerated", Now), ("Repo", "career"), ("Outcome", "success")),
         ]);
         var current = Ops.Latest(Ops.Parse([Event("heartbeat", "caj-gymlog-dev-backup", "overdue")]), Now).Values.ToList();
         var totals = new Dictionary<string, int> { ["ca-gymlog-dev"] = 4, ["caj-gymlog-dev-backup"] = 1, ["ca-career-dev"] = 9 };
@@ -116,7 +116,7 @@ public class AppsTests
                 Event("drift", "health/terraform"),
                 Event("heartbeat", "caj-gymlog-dev-backup"),
                 Event("heartbeat", "check: drift azure-container-apps/terraform"),
-                Event("heartbeat", "check: drift finances/terraform"),
+                Event("heartbeat", "check: drift career/terraform"),
                 Event("expiry", "health.jaywithers.uk"),
                 Event("expiry", "example.jaywithers.uk"),
                 Event("session", "firewall"),
@@ -143,7 +143,7 @@ public class AppsTests
     public void Platform_failed_runs_leave_out_app_workloads()
     {
         Assert.Null(Apps.PlatformFailedRuns(null));
-        var runs = new[] { "caj-gymlog-dev-backup", "ca-finances-dev", "caj-platform-dev-sweep" }.Select(j => new FailedRun(j, "Error", 1, Now, ""));
+        var runs = new[] { "caj-gymlog-dev-backup", "ca-career-dev", "caj-platform-dev-sweep" }.Select(j => new FailedRun(j, "Error", 1, Now, ""));
         Assert.Equal(["caj-platform-dev-sweep"], Apps.PlatformFailedRuns(runs)!.Select(r => r.Job));
     }
 
@@ -188,7 +188,7 @@ public class AppsTests
             R.Of(("TimeGenerated", Now.AddDays(-2)), ("Repo", "gym-log"), ("Outcome", "success")),
             // An App named for something else is kept, as the label shows it.
             R.Of(("TimeGenerated", Now.AddDays(-3)), ("Repo", "gym-log"), ("App", "worker"), ("Outcome", "success")),
-            R.Of(("TimeGenerated", Now), ("Repo", "finances"), ("Outcome", "success")),
+            R.Of(("TimeGenerated", Now), ("Repo", "career"), ("Outcome", "success")),
         ]));
         Assert.Equal(["health", "health", "health", "health / worker"], mine.Select(d => d.Label));
         Assert.Equal(["health", "health / worker"], Deployments.Build(mine, 7, Now).Apps.Select(a => a.Label));
