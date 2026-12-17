@@ -47,7 +47,6 @@ public partial class RoutesTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("finances")]
     [InlineData("market-agent")]
     [InlineData("career")]
     public async Task App_page_renders_every_section_with_demo_data(string slug)
@@ -76,7 +75,7 @@ public partial class RoutesTests
         using var client = await app.SignedIn();
         var html = await Text(client, "/apps/health");
         Assert.Contains("caj-gymlog-dev-backup", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("caj-finances-dev-backup", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("caj-career-dev-backup", html, StringComparison.Ordinal);
         Assert.DoesNotContain("rg-platform-dev", html, StringComparison.Ordinal);
         Assert.Contains("GET /sessions/N → 500", html, StringComparison.Ordinal);
     }
@@ -296,7 +295,7 @@ public partial class RoutesTests
             Assert.Contains("SLIs unavailable", await index.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
 
-        using var page = await Get(client, "/slo/finances");
+        using var page = await Get(client, "/slo/career");
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Equal(4, Regex.Count(await page.Content.ReadAsStringAsync(), "Couldn't read this SLI"));
     }
@@ -325,9 +324,9 @@ public partial class RoutesTests
     public async Task Home_slo_tile_counts_apps_within_budget()
     {
         var now = DateTimeOffset.UtcNow;
-        // health: every deploy fails (budget spent); finances: all good.
+        // health: every deploy fails (budget spent); career: all good.
         List<Row> rows = [.. from h in Enumerable.Range(1, 3)
-                             from d in new[] { ("health", "failed"), ("finances", "success") }
+                             from d in new[] { ("health", "failed"), ("career", "success") }
                              select R.Of(("TimeGenerated", now.AddHours(-h)), ("Repo", d.Item1), ("App", d.Item1), ("Outcome", d.Item2), ("Trigger", "merge"))];
         using var app = new TestApp { Source = new FakeSource { Rows = (kql, _) => kql.StartsWith("Deployments_CL", StringComparison.Ordinal) ? rows : [] } };
         using var client = await app.SignedIn();

@@ -57,8 +57,8 @@ public partial class RoutesTests
     {
         var html = await DeliveryPage(
             "/delivery/shipped",
-            [DeliveryTests.Row("finances", "feat", 5, "v1.1.0", 5)],
-            [DeliveryTests.Deployed("finances", 30, "v0.9.0"), DeliveryTests.Deployed("finances", 2, version, outcome)]);
+            [DeliveryTests.Row("career", "feat", 5, "v1.1.0", 5)],
+            [DeliveryTests.Deployed("career", 30, "v0.9.0"), DeliveryTests.Deployed("career", 2, version, outcome)]);
         Assert.Equal(live ? "1" : "0", Figures(html)["Features"]);
         Assert.Equal(!live, html.Contains("not live yet</span>", StringComparison.Ordinal));
         Assert.Equal(live ? 1 : 0, Weekly(html, "features").Sum());
@@ -69,8 +69,8 @@ public partial class RoutesTests
     {
         var html = await DeliveryPage(
             "/delivery/shipped",
-            [DeliveryTests.Row("career", "fix", 3, "v0.1.0", 3, "fix: y (#2)")],
-            [DeliveryTests.Deployed("career", 2, "v0.1.0", "failed")]);
+            [DeliveryTests.Row("market-agent", "fix", 3, "v0.1.0", 3, "fix: y (#2)")],
+            [DeliveryTests.Deployed("market-agent", 2, "v0.1.0", "failed")]);
         Assert.Contains("not live yet</span>", html, StringComparison.Ordinal);
         Assert.Equal("0", Figures(html)["Fixes"]);
     }
@@ -81,8 +81,8 @@ public partial class RoutesTests
         // Other apps have deploys; this one has been released and never deployed.
         var html = await DeliveryPage(
             "/delivery/shipped",
-            [DeliveryTests.Row("career", "feat", 3, "v0.1.0", 3)],
-            [DeliveryTests.Deployed("finances", 2, "v1.0.0")]);
+            [DeliveryTests.Row("market-agent", "feat", 3, "v0.1.0", 3)],
+            [DeliveryTests.Deployed("career", 2, "v1.0.0")]);
         Assert.Contains("not live yet</span>", html, StringComparison.Ordinal);
         Assert.Equal("0", Figures(html)["Features"]);
     }
@@ -104,8 +104,8 @@ public partial class RoutesTests
         // Merged 3 weeks ago, deployed on Tuesday of this week.
         var html = await DeliveryPage(
             "/delivery/shipped",
-            [DeliveryTests.Row("finances", "feat", 21, "v1.1.0", 21)],
-            [DeliveryTests.Deployed("finances", 40, "v1.0.0"), DeliveryTests.Deployed("finances", 2, "v1.1.0")]);
+            [DeliveryTests.Row("career", "feat", 21, "v1.1.0", 21)],
+            [DeliveryTests.Deployed("career", 40, "v1.0.0"), DeliveryTests.Deployed("career", 2, "v1.1.0")]);
         var weeks = Weekly(html, "features");
         Assert.Equal(12, weeks.Count);
         Assert.Equal(1, weeks[^1]);
@@ -121,7 +121,7 @@ public partial class RoutesTests
                 DeliveryTests.Row("workflows", "feat", 9, "v1.1.0", 9),
                 DeliveryTests.Row("workflows", "fix", 1, summary: "fix: untagged (#3)"),
             ],
-            [DeliveryTests.Deployed("finances", 2, "v1.0.0")]);
+            [DeliveryTests.Deployed("career", 2, "v1.0.0")]);
         Assert.Equal("1", Figures(html)["Features"]);
         Assert.Equal("0", Figures(html)["Fixes"]);
         Assert.Equal("1", Figures(html)["Still to go out"]);
@@ -187,14 +187,14 @@ public partial class RoutesTests
     {
         List<Row> deploys =
         [
-            DeliveryTests.Deployed("finances", 10, "v1.0.0"),
-            DeliveryTests.Deployed("finances", 9, "v1.1.0", "failed"),
-            DeliveryTests.Deployed("finances", 8, "v1.1.0", "rolled_back"),
-            DeliveryTests.Deployed("finances", 6, "v1.1.1"),
-            DeliveryTests.Deployed("career", 9, "v1.1.0", "rolled_back"),
-            DeliveryTests.Deployed("career", 8, "v1.1.1"),
+            DeliveryTests.Deployed("career", 10, "v1.0.0"),
+            DeliveryTests.Deployed("career", 9, "v1.1.0", "failed"),
+            DeliveryTests.Deployed("career", 8, "v1.1.0", "rolled_back"),
+            DeliveryTests.Deployed("career", 6, "v1.1.1"),
+            DeliveryTests.Deployed("market-agent", 9, "v1.1.0", "rolled_back"),
+            DeliveryTests.Deployed("market-agent", 8, "v1.1.1"),
         ];
-        var html = Section(await DeliveryPage("/delivery/fixes", [DeliveryTests.Row("finances", "feat", 1)], deploys), "deploys", "vulnerabilities");
+        var html = Section(await DeliveryPage("/delivery/fixes", [DeliveryTests.Row("career", "feat", 1)], deploys), "deploys", "vulnerabilities");
         var figures = Figures(html);
         Assert.Equal("2", figures["Fixed"]);
         Assert.Equal("3 days", figures["Longest"]);
@@ -204,8 +204,8 @@ public partial class RoutesTests
     [Fact]
     public async Task Acceptance_another_apps_good_deploy_does_not_close_a_failure()
     {
-        List<Row> deploys = [DeliveryTests.Deployed("finances", 4, "v1.1.0", "failed"), DeliveryTests.Deployed("career", 3, "v1.1.1")];
-        var html = Section(await DeliveryPage("/delivery/fixes", [DeliveryTests.Row("finances", "feat", 1)], deploys), "deploys", "vulnerabilities");
+        List<Row> deploys = [DeliveryTests.Deployed("career", 4, "v1.1.0", "failed"), DeliveryTests.Deployed("market-agent", 3, "v1.1.1")];
+        var html = Section(await DeliveryPage("/delivery/fixes", [DeliveryTests.Row("career", "feat", 1)], deploys), "deploys", "vulnerabilities");
         var figures = Figures(html);
         Assert.Equal("1", figures["Still open"]);
         Assert.Contains("4 days", html, StringComparison.Ordinal);
@@ -217,12 +217,12 @@ public partial class RoutesTests
     {
         List<Row> deploys =
         [
-            DeliveryTests.Deployed("finances", 120, "v1.0.0", "failed"),
-            DeliveryTests.Deployed("finances", 110, "v1.0.1"),
-            DeliveryTests.Deployed("finances", 9, "v1.1.0", "failed"),
-            DeliveryTests.Deployed("finances", 8, "v1.1.1"),
+            DeliveryTests.Deployed("career", 120, "v1.0.0", "failed"),
+            DeliveryTests.Deployed("career", 110, "v1.0.1"),
+            DeliveryTests.Deployed("career", 9, "v1.1.0", "failed"),
+            DeliveryTests.Deployed("career", 8, "v1.1.1"),
         ];
-        List<Row> feed = [DeliveryTests.Row("finances", "feat", 1)];
+        List<Row> feed = [DeliveryTests.Row("career", "feat", 1)];
         var week = Figures(Section(await DeliveryPage("/delivery/fixes?days=7", feed, deploys), "deploys", "vulnerabilities"));
         var quarter = Figures(Section(await DeliveryPage("/delivery/fixes?days=90", feed, deploys), "deploys", "vulnerabilities"));
         Assert.Equal(week, quarter);
@@ -255,7 +255,7 @@ public partial class RoutesTests
     [Fact]
     public async Task Acceptance_failed_deploys_show_even_when_the_delivery_feed_is_missing()
     {
-        var html = Section(await DeliveryPage("/delivery/fixes", [], [DeliveryTests.Deployed("finances", 4, "v1.1.0", "failed")]), "deploys", "vulnerabilities");
+        var html = Section(await DeliveryPage("/delivery/fixes", [], [DeliveryTests.Deployed("career", 4, "v1.1.0", "failed")]), "deploys", "vulnerabilities");
         Assert.Equal("1", Figures(html)["Still open"]);
     }
 
@@ -277,7 +277,7 @@ public partial class RoutesTests
     [Fact]
     public async Task Acceptance_the_home_tile_says_no_data_when_the_feed_is_missing()
     {
-        var tile = Tiles(await DeliveryPage("/", [], [DeliveryTests.Deployed("finances", 4, "v1.1.0")])).Single(t => t.Contains("href=\"/delivery?", StringComparison.Ordinal));
+        var tile = Tiles(await DeliveryPage("/", [], [DeliveryTests.Deployed("career", 4, "v1.1.0")])).Single(t => t.Contains("href=\"/delivery?", StringComparison.Ordinal));
         Assert.DoesNotContain(">0<", tile, StringComparison.Ordinal);
         Assert.Contains("No feed data", tile, StringComparison.Ordinal);
     }
@@ -291,9 +291,9 @@ public partial class RoutesTests
             Rows = (kql, _) => kql.Split('\n')[0] switch
             {
                 var t when t.Contains("Delivery_CL", StringComparison.Ordinal) =>
-                    [DeliveryTests.Row("finances", "feat", 3, "v1.1.0", 3), DeliveryTests.Done()],
+                    [DeliveryTests.Row("career", "feat", 3, "v1.1.0", 3), DeliveryTests.Done()],
                 var t when t.Contains("Deployments_CL", StringComparison.Ordinal) =>
-                    [DeliveryTests.Deployed("finances", 30, "v1.0.0"), DeliveryTests.Deployed("finances", 2, "v1.1.0", "failed")],
+                    [DeliveryTests.Deployed("career", 30, "v1.0.0"), DeliveryTests.Deployed("career", 2, "v1.1.0", "failed")],
                 var t when t.Contains("Vulnerabilities_CL", StringComparison.Ordinal) =>
                     VulnerabilitiesTests.Complete([VulnerabilitiesTests.Row("health", "trivy", "critical", cve: "CVE-9001", fixable: true)]),
                 _ => [],

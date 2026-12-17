@@ -35,8 +35,7 @@ public static class Apps
     public static readonly IReadOnlyList<App> All =
     [
         new("health", "Health", "gymlog", ["health.jaywithers.uk"], Former: ["gym-log"]),
-        new("finances", "Finances", "finances", ["finances.jaywithers.uk"]),
-        new("career", "Career", "career"),
+        new("career", "Career", "career", ["career.jaywithers.uk"]),
         new("market-agent", "Market agent", "marketagent", ["marketagent.jaywithers.uk"]),
         new("security-testing", "Security testing", "sectest", Serves: false),
         new("repo-agent", "Repo agent", "repoagent", Serves: false),

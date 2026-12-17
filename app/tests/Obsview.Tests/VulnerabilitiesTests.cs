@@ -382,12 +382,12 @@ public class VulnerabilitiesTests
         var scans = Vulnerabilities.ParseScans(environment: "dev", rows: [
             Scan("ca-gymlog-dev", 200, risks: """{"High":1}"""), // older
             Scan("ca-gymlog-dev", 30, risks: """{"Medium":2,"Low":3}"""),
-            Scan("ca-finances-dev", 20, profile: "active", risks: """{"High":4}"""), // active: not shown
-            Scan("ca-finances-dev", 40),
+            Scan("ca-career-dev", 20, profile: "active", risks: """{"High":4}"""), // active: not shown
+            Scan("ca-career-dev", 40),
             Scan("ca-someone-else", 40, risks: """{"Low":1}"""),
             Scan("ca-observability-dev", 40, risks: "{}"),
         ]);
-        Assert.Equal(["Health", "ca-someone-else", "Finances", "Observability"], scans.Select(s => s.Title));
+        Assert.Equal(["Health", "ca-someone-else", "Career", "Observability"], scans.Select(s => s.Title));
         Assert.Equal(("Medium", 2, 3), (scans[0].Worst, scans[0].Count("Medium"), scans[0].Count("Low")));
         Assert.Equal(Now.AddHours(-30), scans[0].When);
         Assert.Equal("Informational", scans[2].Worst);
@@ -422,7 +422,7 @@ public class VulnerabilitiesTests
     /// <summary>Any app can print a line that looks like a scan result: only security-testing's ZAP jobs count.</summary>
     [Theory]
     [InlineData("caj-gymlog-dev-garmin")]
-    [InlineData("ca-finances-dev")]
+    [InlineData("ca-career-dev")]
     [InlineData("")]
     [InlineData("caj-sectest-prod-zap")]
     public void A_scan_line_from_any_other_workload_is_ignored(string job)
@@ -453,10 +453,10 @@ public class VulnerabilitiesTests
         var scans = Vulnerabilities.ParseScans(
             [
                 Scan("ca-gymlog-dev", 1, risks: """{"High":3}"""),
-                Scan("ca-finances-dev", 1, risks: "{}", status: "error"),
+                Scan("ca-career-dev", 1, risks: "{}", status: "error"),
                 Scan("ca-observability-dev", 1),
             ],
             "dev");
-        Assert.Equal(["Finances", "Health", "Observability"], scans.Select(s => s.Title));
+        Assert.Equal(["Career", "Health", "Observability"], scans.Select(s => s.Title));
     }
 }

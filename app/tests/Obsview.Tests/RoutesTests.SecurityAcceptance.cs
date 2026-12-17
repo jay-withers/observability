@@ -439,13 +439,13 @@ public partial class RoutesTests
     [Fact]
     public async Task Acceptance_only_the_feed_query_failing_still_shows_zap()
     {
-        var source = SecuritySource([], [ScanLine("ca-finances-dev", medium: 2)]);
+        var source = SecuritySource([], [ScanLine("ca-career-dev", medium: 2)]);
         source.Failing.Add("Vulnerabilities_CL");
         using var app = new TestApp { Source = source, Clock = Clocks.At(SecNow) };
         using var client = await app.SignedIn();
         var html = await Text(client, "/security");
         Assert.Contains("Couldn't read the vulnerability feed", html, StringComparison.Ordinal);
-        Assert.Contains("ca-finances-dev", html, StringComparison.Ordinal);
+        Assert.Contains("ca-career-dev", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -481,8 +481,8 @@ public partial class RoutesTests
     {
         List<Row> scans =
         [
-            ScanLine("ca-finances-dev", medium: 2, low: 1, info: 3),
-            ScanLine("ca-finances-dev", high: 4, daysAgo: 9), // older passive scan: superseded
+            ScanLine("ca-career-dev", medium: 2, low: 1, info: 3),
+            ScanLine("ca-career-dev", high: 4, daysAgo: 9), // older passive scan: superseded
             ScanLine("ca-observability-dev"),
         ];
         using var app = new TestApp { Source = SecuritySource([], scans), Clock = Clocks.At(SecNow) };
@@ -491,7 +491,7 @@ public partial class RoutesTests
         var dast = html[html.IndexOf("id=\"dast\"", StringComparison.Ordinal)..];
         var cards = dast.Split("<div class=\"card nav-tile\">").Skip(1).ToList();
         Assert.Equal(2, cards.Count);
-        Assert.Contains("ca-finances-dev", cards[0], StringComparison.Ordinal);
+        Assert.Contains("ca-career-dev", cards[0], StringComparison.Ordinal);
         Assert.Contains("worst medium", cards[0], StringComparison.Ordinal);
         Assert.DoesNotContain("over threshold", cards[0], StringComparison.Ordinal);
         Assert.Contains("no alerts", cards[1], StringComparison.Ordinal);
@@ -502,7 +502,7 @@ public partial class RoutesTests
     [InlineData("timeout")]
     public async Task Acceptance_a_failed_zap_scan_does_not_read_as_clean(string status)
     {
-        List<Row> scans = [ScanLine("ca-finances-dev", status: status)];
+        List<Row> scans = [ScanLine("ca-career-dev", status: status)];
         using var app = new TestApp { Source = SecuritySource([], scans), Clock = Clocks.At(SecNow) };
         using var client = await app.SignedIn();
         var html = await Text(client, "/security");
@@ -639,11 +639,11 @@ public partial class RoutesTests
     [Fact]
     public async Task Diff_a_repo_of_an_app_is_titled_and_linked_to_its_app_page()
     {
-        List<Row> rows = [Vuln("finances", "dependabot", "high", cve: "CVE-1")];
+        List<Row> rows = [Vuln("career", "dependabot", "high", cve: "CVE-1")];
         using var app = new TestApp { Source = SecuritySource(rows), Clock = Clocks.At(SecNow) };
         using var client = await app.SignedIn();
-        var page = await Text(client, "/security/finances");
-        Assert.Contains("href=\"/apps/finances?", page, StringComparison.Ordinal);
+        var page = await Text(client, "/security/career");
+        Assert.Contains("href=\"/apps/career?", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -651,7 +651,7 @@ public partial class RoutesTests
     {
         List<Row> scans =
         [
-            ScanLine("ca-finances-dev", high: 1),
+            ScanLine("ca-career-dev", high: 1),
             ScanLine("ca-observability-dev", high: 9, profile: "active", daysAgo: 1),
             R.Of(("TimeGenerated", R.At(SecNow).AddDays(-1)), ("Log_s", "{\"source\":\"other\",\"event\":\"scan_finished\",\"target\":\"ca-health-dev\",\"profile\":\"passive\"}")),
             R.Of(("TimeGenerated", R.At(SecNow).AddDays(-1)), ("Log_s", "scan_finished but not json")),
