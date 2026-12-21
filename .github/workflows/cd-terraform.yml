@@ -41,7 +41,7 @@ jobs:
       id-token: write
       contents: read
       issues: write # the terraform-pending and deploy-failed issues
-    uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@7c91e49b876ad0eedc8c2870b5a5865bf425bc8e # v1.45.5
+    uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@01ba84d8c68676cc1a6f3619f50d028be02c1084 # v1.48.0
     with:
       environment: dev
       apply: ${{ github.event_name == 'workflow_dispatch' }}

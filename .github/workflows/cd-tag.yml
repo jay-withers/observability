@@ -11,7 +11,7 @@ jobs:
   tag:
     permissions:
       contents: write
-    uses: jay-withers/workflows/.github/workflows/release.yml@7c91e49b876ad0eedc8c2870b5a5865bf425bc8e # v1.45.5
+    uses: jay-withers/workflows/.github/workflows/release.yml@01ba84d8c68676cc1a6f3619f50d028be02c1084 # v1.48.0
 
   # Diffed against the previous release tag, not this push's range, so an image change in a push
   # that minted no version is still picked up later. Keep the path in step with ci-container-build.yml.
