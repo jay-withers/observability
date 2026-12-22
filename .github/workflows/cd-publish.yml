@@ -30,7 +30,7 @@ jobs:
       id-token: write # provenance and SBOM attestations
       attestations: write
       security-events: write # Trivy findings to code scanning
-    uses: jay-withers/workflows/.github/workflows/docker.yml@01ba84d8c68676cc1a6f3619f50d028be02c1084 # v1.48.0
+    uses: jay-withers/workflows/.github/workflows/docker.yml@9bf46d1ac2bd0585da0485290c74934cbf2c11cd # v1.48.3
     with:
       images: |
         [{"name": "obsview", "context": "app"}]
@@ -47,7 +47,7 @@ jobs:
       id-token: write
       contents: read
       issues: write # the deploy-failed issue
-    uses: jay-withers/workflows/.github/workflows/container-apps-deploy.yml@01ba84d8c68676cc1a6f3619f50d028be02c1084 # v1.48.0
+    uses: jay-withers/workflows/.github/workflows/container-apps-deploy.yml@9bf46d1ac2bd0585da0485290c74934cbf2c11cd # v1.48.3
     with:
       version: ${{ inputs.version }}
       # A broken template or a CSP block rolls the release back.
