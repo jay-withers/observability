@@ -61,6 +61,9 @@ public sealed class RedactTests
     public void A_malformed_line_never_throws(string line) => Assert.NotNull(Redact.Sample(line));
 
     [Fact]
+    public void No_line_is_no_sample() => Assert.Null(Redact.Sample(null));
+
+    [Fact]
     public void A_pathological_line_never_throws()
     {
         var line = string.Concat(Enumerable.Repeat("a:", 20_000)) + "\"agent\": '" + new string('\\', 20_000);

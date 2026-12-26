@@ -42,9 +42,13 @@ public static partial class Redact
     [GeneratedRegex(@"(?<=[\w/.-])\?[^\s""'<>)\]]+", RegexOptions.None, Timeout)]
     private static partial Regex Query();
 
-    public static string Sample(string message)
+    public static string? Sample(string? message)
     {
-        ArgumentNullException.ThrowIfNull(message);
+        if (message is null)
+        {
+            return null;
+        }
+
         var first = message.Split('\n')[0].TrimEnd('\r');
         try
         {
