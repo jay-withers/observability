@@ -239,15 +239,21 @@ Every tool reads; none changes anything. `days` takes the pages' ranges (1, 3,
 get the rest. A query that fails leaves its figures null and is named under
 `unavailable`, or fails the tool when the answer is nothing without it. Links
 are sent only when they are GitHub's. Never sent: the passcode, this token or
-anything else from the app's settings. What a tool returns goes to Claude,
-error lines and finding summaries included.
+anything else from the app's settings. Error lines and failed-run samples are
+sent as their first line only, with addresses, user agents, `Authorization`
+and cookie values, and query strings masked, as anyone can get text into a
+log; the pages show them whole. What else a tool returns goes to Claude,
+finding summaries included.
 
-To set it up, once the Terraform that adds the token is applied (the
-`mcp-token` secret must exist before `make deploy` references it, so a deploy
-stops with "apply first" until then):
+To set it up:
 
-1. Deploy a release with `make deploy` (cd-publish runs it), which maps the
-   secret to `MCP_TOKEN`.
+1. Apply the Terraform that adds the token first: start a new cd-terraform
+   run from the Actions tab. Then run cd-publish with the release's tag;
+   `make deploy` maps the secret to `MCP_TOKEN`. The `mcp-token` secret must
+   exist before a deploy references it, so a deploy before the apply stops
+   with "apply first", and the deploy-failed issue or "may be down" alarm it
+   raises is harmless: the app was never touched. Apply, then run cd-publish
+   again.
 2. `make mcp-token` prints the token. Keep it in your password manager.
 3. In claude.ai, add a custom connector with the URL
    `https://observability.jaywithers.uk/mcp` and the token as its API key,
