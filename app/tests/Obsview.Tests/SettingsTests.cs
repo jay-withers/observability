@@ -22,6 +22,7 @@ public class SettingsTests
         Assert.Equal(150.0, settings.Budget);
         Assert.Equal(300, settings.CacheTtlSeconds);
         Assert.Equal("", settings.Passcode);
+        Assert.Equal("", settings.McpToken);
     }
 
     [Fact]
@@ -32,6 +33,7 @@ public class SettingsTests
             ("WORKSPACE_ID", " 0000-1111 "),
             ("AZURE_CLIENT_ID", "client"),
             ("APP_PASSCODE", "sesame"),
+            ("MCP_TOKEN", " tok\n"),
             ("BUDGET", "99.5"),
             ("CACHE_TTL_SECONDS", "60"),
             ("VENDOR_DIR", "/app/vendor"),
@@ -46,6 +48,7 @@ public class SettingsTests
                 WorkspaceId = "0000-1111",
                 AzureClientId = "client",
                 Passcode = "sesame",
+                McpToken = "tok",
                 Budget = 99.5,
                 CacheTtlSeconds = 60,
                 VendorDir = "/app/vendor",

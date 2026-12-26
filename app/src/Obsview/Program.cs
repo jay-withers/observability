@@ -20,6 +20,7 @@ builder.Services.AddSingleton(_ => Settings.From(appConfig));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<Session>();
 builder.Services.AddSingleton<Queries>();
+builder.Services.AddSingleton<Estate>();
 builder.Services.AddSingleton<ILogsSource>(services => services.GetRequiredService<Settings>() is var s && s.UseDemo
     ? new DemoLogs()
     : new CachedLogs(
@@ -27,6 +28,14 @@ builder.Services.AddSingleton<ILogsSource>(services => services.GetRequiredServi
         TimeSpan.FromSeconds(s.CacheTtlSeconds)));
 builder.Services.AddHostedService<Warmer>();
 builder.Services.AddControllersWithViews();
+builder.Services.AddMcpServer(o =>
+    {
+        o.ServerInfo = new() { Name = "obsview", Version = Environment.GetEnvironmentVariable("IMAGE_TAG") ?? "unknown" };
+        o.ServerInstructions = EstateTools.Instructions;
+    })
+    // Set, not left to the default: a session would need replica affinity, and its GET stream would hold a replica up.
+    .WithHttpTransport(o => o.Stateless = true)
+    .WithTools<EstateTools>();
 // Nothing is protected across restarts, so the key ring needn't outlive the process.
 builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
 builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
@@ -52,7 +61,9 @@ forwarded.KnownIPNetworks.Clear();
 forwarded.KnownProxies.Clear();
 app.UseForwardedHeaders(forwarded);
 app.UseSecurityHeaders((appConfig["CSP_FORM_ACTION"] ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
-app.UseCsrf();
+app.UseMcpGate();
+// /mcp takes a bearer token and no cookie, so a cross-site post can't ride on a signed-in browser.
+app.UseWhen(context => !McpGate.Covers(context.Request.Path), branch => branch.UseCsrf());
 app.UseStaticFiles();
 var vendor = Path.GetFullPath(settings.VendorDir);
 if (Directory.Exists(vendor))
@@ -106,6 +117,7 @@ app.MapGet("/manifest.json", () => Results.Json(new Dictionary<string, object>
 }));
 
 app.MapControllers();
+app.MapMcp(McpGate.Path);
 await app.RunAsync().ConfigureAwait(false);
 
 public partial class Program

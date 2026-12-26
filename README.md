@@ -69,6 +69,9 @@ How it works:
   Tiles and sparklines are plain HTML and SVG, drawn server-side.
 - **A passcode gate**, the same signed-cookie scheme as health, from
   `APP_PASSCODE`.
+- **A read-only MCP server at `/mcp`** with its own bearer token, so Claude
+  can answer questions about the estate (see
+  [Asking Claude about the estate](#asking-claude-about-the-estate)).
 
 Run it locally with `make run` (add `PORT=` if 8000 is taken). With no
 `WORKSPACE_ID` it serves generated demo data under a banner. Put
@@ -209,6 +212,65 @@ obsview's links are all relative, so it needs no setting for its own URL.
 The default `*.azurecontainerapps.io` URL keeps working, and the smoke test
 uses it.
 
+## Asking Claude about the estate
+
+`/mcp` is a read-only [MCP](https://modelcontextprotocol.io) server, so a
+Claude app can answer "did anything fail overnight?" or "what are we spending
+on career?" from the same queries and code as the pages. It is off (404) until
+the app has a token.
+
+| Tool | Returns |
+|---|---|
+| `estate_summary` | The home page's figures: deploys, problems and error lines for the apps and the platform, the month's spend against the budget, SLO statuses, security and delivery |
+| `list_apps` | Every app with its domains, deploys, success rate, last deploy, problems, spend and error lines |
+| `app_summary` | One app's page: deploy figures, recent deploys, checks, failed runs, costs and commonest errors |
+| `deployments` | Deploys in the range, by app and outcome, with the range's figures against the one before |
+| `checks` | Each check's state now, problems first, failed runs, certificates, and checks gone quiet |
+| `check_history` | The rows the checks wrote, newest first (30 days at most) |
+| `errors` | Console-log errors grouped as the pages group them, with each workload's true count |
+| `costs` | Spend over the range by service and resource, day by day; the whole estate's adds the month, forecast, budget and areas |
+| `slos` | Each app's SLIs over the rolling 28 days, budget left and burn rates |
+| `security_findings` | The vulnerability feed's latest complete run: findings to act on, waiting upstream, waivers, per-repo counts and ZAP scans |
+| `shipped` | Features and fixes over 12 weeks and when each went live |
+| `time_to_fix` | Failed deploys and vulnerabilities, fixed and open, and how long they took |
+
+Every tool reads; none changes anything. `days` takes the pages' ranges (1, 3,
+5, 7, 30, 60 or 90). Lists come a page at a time, and a cut answer says how to
+get the rest. A query that fails leaves its figures null and is named under
+`unavailable`, or fails the tool when the answer is nothing without it. Links
+are sent only when they are GitHub's. Never sent: the passcode, this token or
+anything else from the app's settings. Error lines and failed-run samples are
+sent as their first line only, with addresses, user agents, `Authorization`
+and cookie values, and query strings masked, as anyone can get text into a
+log; the pages show them whole. What else a tool returns goes to Claude,
+finding summaries included.
+
+To set it up:
+
+1. Apply the Terraform that adds the token first: start a new cd-terraform
+   run from the Actions tab. Then run cd-publish with the release's tag;
+   `make deploy` maps the secret to `MCP_TOKEN`. The `mcp-token` secret must
+   exist before a deploy references it, so a deploy before the apply stops
+   with "apply first", and the deploy-failed issue or "may be down" alarm it
+   raises is harmless: the app was never touched. Apply, then run cd-publish
+   again.
+2. `make mcp-token` prints the token. Keep it in your password manager.
+3. In claude.ai, add a custom connector with the URL
+   `https://observability.jaywithers.uk/mcp` and the token as its API key,
+   which it sends as `Authorization: Bearer <token>`.
+
+The token opens `/mcp` only, never the pages, and the passcode cookie doesn't
+open `/mcp`. Without the right token it answers 401, and to anything but POST
+405: no stream is kept open, so the app still scales to zero.
+
+To change the token, `make init`, then
+`terraform -chdir=terraform apply -replace=random_password.mcp_token` (a local
+apply, like the custom domain's), restart obsview's active revision (a secret
+change makes no new revision, and a running replica keeps the old value), then
+add the connector again with the new token. To turn `/mcp` off, take
+`MCP_TOKEN=secretref:mcp-token` out of `make deploy` and deploy: with no token
+it answers 404.
+
 ## Commands
 
 ```bash
@@ -228,13 +290,14 @@ make build            # build the obsview image for linux/amd64
 make push             # push it to ghcr.io (needs write:packages)
 make deploy IMAGE_TAG=vX.Y.Z
 make logs             # tail obsview's logs
-make secrets          # says there's nothing to set: Terraform generates the passcode
+make secrets          # says there's nothing to set: Terraform generates the passcode and the /mcp token
 make deployed-tag     # the image tag live on obsview
 make smoke IMAGE_TAG=vX.Y.Z
 make url              # obsview's URL
 make dns              # the DNS records the custom domain needs
 make bind-domain      # finish binding the managed certificate after an apply
 make passcode         # obsview's passcode
+make mcp-token        # the bearer token for /mcp (Claude's custom connector)
 make expiry           # the TLS expiry rows schedule-expiry would record
 make sessions         # the session-resource rows schedule-session-resources would record
 make costs            # the Costs_CL rows schedule-costs would record

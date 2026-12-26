@@ -9,7 +9,7 @@ IMAGE_TAG_EXPLICIT := $(filter-out file,$(origin IMAGE_TAG))
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode expiry sessions costs vulns delivery
+.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode mcp-token expiry sessions costs vulns delivery
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -102,6 +102,7 @@ deploy: ## Roll an image tag onto obsview, with its env (IMAGE_TAG required)
 	rg="$$(out resource_group_name)"; \
 	workspace="$$(out workspace_id)"; \
 	client="$$(out identity_client_id)"; \
+	out mcp_token >/dev/null; \
 	az containerapp update --name "$$app" --resource-group "$$rg" \
 		--image $(IMAGE_REGISTRY)/obsview:$(IMAGE_TAG) \
 		--replace-env-vars \
@@ -110,7 +111,8 @@ deploy: ## Roll an image tag onto obsview, with its env (IMAGE_TAG required)
 			PORT=8000 \
 			WORKSPACE_ID="$$workspace" \
 			AZURE_CLIENT_ID="$$client" \
-			APP_PASSCODE=secretref:passcode
+			APP_PASSCODE=secretref:passcode \
+			MCP_TOKEN=secretref:mcp-token
 
 deployed-tag: ## Print the image tag live on obsview
 	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
@@ -169,13 +171,18 @@ logs: ## Tail obsview's logs
 		--resource-group "$$(terraform -chdir=$(TF_DIR) output -raw resource_group_name)" \
 		--container obsview --follow
 
-secrets: ## Print how obsview's secrets are set (Terraform generates the passcode)
-	@echo "obsview has no Key Vault and nothing to set by hand: Terraform generates the passcode"
-	@echo "and stores it as the Container Apps secret 'passcode' (APP_PASSCODE). make passcode prints it."
+secrets: ## Print how obsview's secrets are set (Terraform generates them)
+	@echo "obsview has no Key Vault and nothing to set by hand: Terraform generates the passcode and"
+	@echo "the /mcp token and stores them as the Container Apps secrets 'passcode' (APP_PASSCODE) and"
+	@echo "'mcp-token' (MCP_TOKEN). make passcode and make mcp-token print them."
 
 passcode: ## Print obsview's passcode
 	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
 	@terraform -chdir=$(TF_DIR) output -raw passcode; echo
+
+mcp-token: ## Print the bearer token for obsview's /mcp (Claude's custom connector)
+	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
+	@terraform -chdir=$(TF_DIR) output -raw mcp_token; echo
 
 
 expiry: ## Print the TLS expiry rows schedule-expiry.yml would record

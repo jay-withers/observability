@@ -80,10 +80,20 @@ internal sealed class TestApp : WebApplicationFactory<Program>
     /// <summary>Run the start-up cache warm-up, which otherwise adds its queries to a test's record.</summary>
     public bool Warm { get; init; }
 
+    /// <summary>Keeps every log line at every level; without it only errors are logged.</summary>
+    public CapturedLogs? Logs { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Error));
+        builder.ConfigureLogging(logging =>
+        {
+            logging.SetMinimumLevel(Logs is null ? LogLevel.Error : LogLevel.Trace);
+            if (Logs is not null)
+            {
+                logging.AddProvider(Logs);
+            }
+        });
         builder.ConfigureTestServices(services =>
         {
             if (!RealSettings)
@@ -148,4 +158,54 @@ internal sealed class TestApp : WebApplicationFactory<Program>
 internal static class Clocks
 {
     public static FakeTimeProvider At(string iso) => new(R.At(iso));
+}
+
+/// <summary>Every log line, its values, exception and scopes, as text a test can search.</summary>
+internal sealed class CapturedLogs : ILoggerProvider
+{
+    private readonly List<string> _lines = [];
+
+    public IReadOnlyList<string> Lines
+    {
+        get
+        {
+            lock (_lines)
+            {
+                return [.. _lines];
+            }
+        }
+    }
+
+    public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
+
+    public void Dispose()
+    {
+    }
+
+    private void Add(string line)
+    {
+        lock (_lines)
+        {
+            _lines.Add(line);
+        }
+    }
+
+    private static string Values(object? state) => state is IEnumerable<KeyValuePair<string, object?>> pairs
+        ? string.Join(' ', pairs.Select(p => $"{p.Key}={p.Value}"))
+        : state?.ToString() ?? "";
+
+    private sealed class Logger(CapturedLogs logs, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+        {
+            logs.Add($"{category} scope: {Values(state)}");
+            return null;
+        }
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            logs.Add($"{category} {logLevel}: {formatter(state, exception)} {Values(state)} {exception}");
+    }
 }
