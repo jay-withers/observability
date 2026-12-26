@@ -647,9 +647,17 @@ public sealed class EstateTools(Queries queries, Estate estate, Settings setting
 
     private static object CertificateOut(Certificate c) => new { Domain = c.Name, c.DaysLeft, c.Status, c.Detail };
 
-    private static object FailedRunOut(FailedRun r) => new { r.Job, r.Reason, r.Failures, Last = Stamp(r.Last), r.Sample };
+    private static object FailedRunOut(FailedRun r) => new { r.Job, r.Reason, r.Failures, Last = Stamp(r.Last), Sample = Redact.Sample(r.Sample) };
 
-    private static object ErrorOut(ErrorGroup g) => new { g.Workload, g.Signature, g.Count, First = Stamp(g.First), Last = Stamp(g.Last), g.Sample };
+    private static object ErrorOut(ErrorGroup g) => new
+    {
+        g.Workload,
+        Signature = Redact.Sample(g.Signature),
+        g.Count,
+        First = Stamp(g.First),
+        Last = Stamp(g.Last),
+        Sample = Redact.Sample(g.Sample),
+    };
 
     private static object FindingOut(Finding f) => new
     {

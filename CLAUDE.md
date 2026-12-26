@@ -357,7 +357,10 @@ and workspace resolved by name, never by remote state.
   same `Queries` specs and `Estate` builders, so they share the cache and
   never disagree; a new view's numbers go in `Estate` or the view's own class,
   not in a controller or a tool. Every value a tool sends is picked there by
-  name, links only through `Vulnerabilities.SafeLink`. `days` takes only
+  name, links only through `Vulnerabilities.SafeLink`, and error and
+  failed-run samples only through `Redact.Sample` (first line, with
+  addresses, user agents, credentials and query strings masked; a port of
+  gcp-observability's, whose cases `RedactTests` carries). `days` takes only
   `Queries.Ranges`, so the tools add no cache entries the pages wouldn't.
   `McpGate` (in front of the SDK's `MapMcp`) checks the token before the
   method, compares UTF-8 bytes in constant time, and logs nothing.

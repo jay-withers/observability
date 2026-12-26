@@ -312,6 +312,25 @@ public sealed class McpToolsTests
     }
 
     [Fact]
+    public async Task Error_and_failed_run_samples_are_sent_masked_and_one_line_long()
+    {
+        var source = Source(errors: [ErrorLine("ca-career-dev", "ERROR from 203.0.113.9 UA: EvilBot/1.0\n  at Secret.Frame()", 1)]);
+        var rows = source.Rows;
+        source.Rows = (kql, window) => kql.Contains("BackoffLimitExceeded", StringComparison.Ordinal)
+            ? [R.Of(("Job", "caj-career-dev-backup"), ("Reason", "BackoffLimitExceeded"), ("Failures", 2L), ("LastFailure", Now.AddHours(-1)), ("Sample", "Cookie: session=sekrit\nnext"))]
+            : rows(kql, window);
+        using var app = App(source);
+        using var client = Mcp.Client(app);
+        var said = (await Mcp.Call(client, "errors")).Text + (await Mcp.Call(client, "checks")).Text + (await Mcp.Call(client, "app_summary", Args(("app", "career")))).Text;
+        foreach (var leaked in new[] { "203.0.113.9", "EvilBot", "Secret.Frame", "sekrit", "next" })
+        {
+            Assert.DoesNotContain(leaked, said, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("caj-career-dev-backup", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_deploys_run_link_is_sent_only_when_it_is_githubs()
     {
         using var app = App(Source([Deploy(1), DeploymentsTests.Row(2, ("Repo", "career"), ("RunUrl", "https://github.com/jay-withers/career/actions/runs/5"))]));
