@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Obsview;
 
-/// <summary>Every name is the one <c>make deploy</c> sets. Anything here but the passcode is safe in a log line.</summary>
+/// <summary>Every name is the one <c>make deploy</c> sets. Anything here but the passcode and the MCP token is safe in a log line.</summary>
 public sealed record Settings
 {
     /// <summary>Goes into KQL, so it is held to a plain slug rather than escaped at every use.</summary>
@@ -34,6 +34,9 @@ public sealed record Settings
 
     public string Passcode { get; init; } = "";
 
+    /// <summary>The bearer token /mcp takes. Empty means /mcp is off.</summary>
+    public string McpToken { get; init; } = "";
+
     public bool UseDemo => Demo || string.IsNullOrEmpty(WorkspaceId);
 
     /// <summary>A malformed value fails at start-up rather than reading as a default.</summary>
@@ -60,6 +63,7 @@ public sealed record Settings
             CookieSecret = Text(config, "COOKIE_SECRET", ""),
             CookieMaxAgeSeconds = (int)Number(config, "COOKIE_MAX_AGE_SECONDS", defaults.CookieMaxAgeSeconds),
             Passcode = Text(config, "APP_PASSCODE", ""),
+            McpToken = Text(config, "MCP_TOKEN", ""),
         };
     }
 

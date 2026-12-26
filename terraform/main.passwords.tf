@@ -4,3 +4,9 @@ resource "random_password" "passcode" {
   length  = 24
   special = false
 }
+
+# /mcp's bearer token, for Claude's custom connector. Long, as nothing rate-limits a guess.
+resource "random_password" "mcp_token" {
+  length  = 64
+  special = false
+}

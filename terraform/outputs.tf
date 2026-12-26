@@ -38,6 +38,12 @@ output "passcode" {
   sensitive   = true
 }
 
+output "mcp_token" {
+  description = "The bearer token for obsview's /mcp. `make mcp-token` prints it."
+  value       = random_password.mcp_token.result
+  sensitive   = true
+}
+
 output "workspace_id" {
   description = "The shared Log Analytics workspace's customer ID, which `make deploy` sets as obsview's WORKSPACE_ID."
   value       = data.azurerm_log_analytics_workspace.platform.workspace_id

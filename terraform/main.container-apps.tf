@@ -18,6 +18,12 @@ resource "azurerm_container_app" "this" {
     value = random_password.passcode.result
   }
 
+  # `make deploy` maps it to MCP_TOKEN, so it must be applied before that deploy.
+  secret {
+    name  = "mcp-token"
+    value = random_password.mcp_token.result
+  }
+
   ingress {
     external_enabled = true
     target_port      = local.target_port

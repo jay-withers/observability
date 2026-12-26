@@ -10,7 +10,8 @@ workspace. It shows deployments (`Deployments_CL`), jobs and ops
 (`OpsEvents_CL`), costs (`Costs_CL`), app errors (console logs), security
 findings (`Vulnerabilities_CL`, plus ZAP's scan logs) and what shipped
 (`Delivery_CL`), as a page per app, a Platform page for the shared
-infrastructure, a Security page and a Delivery page. It also runs
+infrastructure, a Security page and a Delivery page, and the same views as
+read-only MCP tools at `/mcp` for Claude. It also runs
 the checks that feed them: `schedule-expiry`, `schedule-heartbeats`,
 `schedule-session-resources`, `schedule-costs`, `schedule-vulnerabilities`
 and `schedule-delivery`. `README.md` covers the
@@ -72,7 +73,7 @@ and workspace resolved by name, never by remote state.
   scheduled workflow (`schedule-vulnerabilities`) reads it with a read-only
   GitHub App token and posts `Vulnerabilities_CL`. The app never holds a
   GitHub token, so it keeps one identity (`Log Analytics Reader`) and no
-  secret beyond its passcode.
+  secret beyond its passcode and its `/mcp` token.
 - **Anyone who can post to the events rule can forge feed rows.** Every
   identity with `send_events` posts through the same data collection rule,
   so it could write `Vulnerabilities_CL` rows that look like the feed's, as
@@ -81,6 +82,20 @@ and workspace resolved by name, never by remote state.
   runs (`Vulnerabilities.RunPrefix`), which stops mistakes, not a
   determined forger. Splitting the rule so only this repo can write the
   table is the user's call (azure-container-apps), not made here.
+- **`/mcp` is read-only**: every tool reads the workspace through the pages'
+  own queries and builders (`Web/EstateTools.cs` over `Web/Estate.cs`) and is
+  marked read-only, and none sends the passcode, the token or any setting.
+  A tool that changes something is a new design (and a second identity), not
+  another tool.
+- **`/mcp` is POST only and stateless** (`McpGate` in `Web/Mcp.cs`, and
+  `Stateless` set in `Program.cs` rather than left to the SDK's default): a
+  session needs replica affinity, and a GET event stream would keep a replica
+  up, so the app could never scale to zero.
+- **`/mcp` skips the CSRF check**: it takes a bearer token and never a
+  cookie, so a cross-site post can't ride on a signed-in browser, and a
+  server's post may carry any `Origin`. The pages keep the check.
+- **The `/mcp` token is a container app secret from `random_password`**
+  (`make mcp-token`), as the passcode is, and for the same reason.
 - **checkov shows skips only**, as accepted waivers: the pre-commit gate
   blocks any other failing check from merging, so there is nothing else on
   main to show. Running checkov in the feed would add minutes per repo for
@@ -226,6 +241,7 @@ and workspace resolved by name, never by remote state.
   index's queries (`Queries.IndexQueries`, so the warm-up covers both),
   every one optional, and counts the platform's problems as `/platform`
   does, quiet always-reporting checks included (`PagesController.Silent`).
+  Its figures are built by `Estate.Home`, which `estate_summary` shares.
   `/apps` has a tile per app and every app's deploys together;
   `/apps/<slug>` is one app; `/platform` is the complement, whatever no app
   owns (`Apps.Platform*`). All use the same builders over filtered rows, the
@@ -334,7 +350,17 @@ and workspace resolved by name, never by remote state.
   a choice about the page, not a secret, since `/healthz` reports the tag to
   anyone.
 - **No Key Vault**: the passcode is the container app secret `passcode`,
-  mapped to `APP_PASSCODE` by `make deploy`.
+  mapped to `APP_PASSCODE` by `make deploy`, and the `/mcp` token the secret
+  `mcp-token`, mapped to `MCP_TOKEN`. Blank `MCP_TOKEN` means `/mcp` is a 404.
+- **`/mcp` is the dashboards as MCP tools** (`Web/EstateTools.cs`, README
+  "Asking Claude about the estate"). The pages and the tools build from the
+  same `Queries` specs and `Estate` builders, so they share the cache and
+  never disagree; a new view's numbers go in `Estate` or the view's own class,
+  not in a controller or a tool. Every value a tool sends is picked there by
+  name, links only through `Vulnerabilities.SafeLink`. `days` takes only
+  `Queries.Ranges`, so the tools add no cache entries the pages wouldn't.
+  `McpGate` (in front of the SDK's `MapMcp`) checks the token before the
+  method, compares UTF-8 bytes in constant time, and logs nothing.
 - **`/readyz` fails without `WORKSPACE_ID`** unless `DEMO=true` is set:
   demo data in Azure is a misconfiguration. It is checked by the smoke test,
   not used as the readiness probe, so a slow workspace shows the app's error
