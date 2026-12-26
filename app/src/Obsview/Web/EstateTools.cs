@@ -157,12 +157,16 @@ public sealed class EstateTools(Queries queries, Estate estate, Settings setting
         CheckDays(days);
         CheckPage(limit, offset);
         var now = clock.GetUtcNow();
-        var spec = queries.AppQueries(days, now)["deploys"];
-        var got = await queries.GatherAsync(One("deploys", spec), cancellationToken).ConfigureAwait(false);
+        var got = await queries.GatherAsync(Pick(queries.AppQueries(days, now), "deploys"), cancellationToken).ConfigureAwait(false);
         var deploys = Apps.ParseDeploys(Required(got, "deploys", "deploys"));
-        var view = Deployments.Build(found is null ? deploys : Apps.DeploysFor(found, deploys), days, now);
+        if (found is not null)
+        {
+            deploys = Apps.DeploysFor(found, deploys);
+        }
+
+        var view = Deployments.Build(deploys, days, now);
         var since = Deployments.RangeStart(days, now);
-        var listed = (found is null ? deploys : Apps.DeploysFor(found, deploys))
+        var listed = deploys
             .Where(d => since <= d.When && d.When <= now && (wanted.Length == 0 || d.Outcome == wanted));
         var page = Start(got);
         page["app"] = found?.Slug ?? "";
@@ -547,9 +551,6 @@ public sealed class EstateTools(Queries queries, Estate estate, Settings setting
             throw new McpException("offset can't be negative.");
         }
     }
-
-    private static Dictionary<string, (string Kql, TimeSpan Window)> One(string key, (string Kql, TimeSpan Window) spec) =>
-        new(StringComparer.Ordinal) { [key] = spec };
 
     private static Dictionary<string, (string Kql, TimeSpan Window)> Pick(Dictionary<string, (string Kql, TimeSpan Window)> specs, params string[] keys) =>
         keys.ToDictionary(k => k, k => specs[k], StringComparer.Ordinal);
