@@ -38,7 +38,7 @@ test_heartbeats_request() {
   assert_eq "$status" 0 status
   assert_eq "$(cat "$tmp/url")" https://api.loganalytics.io/v1/workspaces/ws-123/query URL
   assert_eq "$(jq -r .timespan "$tmp/body")" P30D timespan
-  assert_contains "$(jq -r .query "$tmp/body")" "union jobs, deploys, checks" query
+  assert_contains "$(jq -r .query "$tmp/body")" "union jobs, scheduled, on_demand, deploys, checks" query
   assert_eq "$(jq -c .subscriptions "$tmp/graph-body")" '["sub-1"]' "graph subscriptions"
   assert_contains "$(jq -r .query "$tmp/graph-body")" 'microsoft.app/jobs' "graph query"
 }
@@ -59,20 +59,36 @@ test_heartbeats_passes_live_repos_to_kql() {
   run "$ROOT/scripts/check-heartbeats.sh" ws-123 sub-1
   assert_eq "$status" 0 status
   assert_contains "$(cat "$tmp/gh-args")" "repo list jay-withers --no-archived" "gh repo list"
-  assert_eq "$(jq -r .query "$tmp/body" | sed -n 2,3p)" \
-    $'let repos = dynamic(["health","observability"]);\nlet repos_known = true;' "second and third KQL lines"
+  assert_eq "$(jq -r .query "$tmp/body" | sed -n 4,5p)" \
+    $'let repos = dynamic(["health","observability"]);\nlet repos_known = true;' "fourth and fifth KQL lines"
 }
 
-# A repo on Google Cloud posts no drift rows, so its old ones must not read overdue.
-test_heartbeats_leaves_out_repos_on_gcp() {
+# A deploy's self-check completes both ZAP jobs, so their completions say nothing about a scan.
+test_heartbeats_judges_the_zap_jobs_apart() {
+  stub_az '[]' '["caj-sectest-dev-zap", "caj-sectest-dev-zapfull", "caj-career-dev-backup"]'
+
+  run "$ROOT/scripts/check-heartbeats.sh" ws-123 sub-1
+  assert_eq "$status" 0 status
+  local query
+  query="$(jq -r .query "$tmp/body")"
+  assert_eq "$(sed -n 2,3p <<<"$query")" \
+    $'let weekly = dynamic(["caj-sectest-dev-zap"]);\nlet manual = dynamic(["caj-sectest-dev-zapfull"]);' \
+    "second and third KQL lines"
+  assert_contains "$query" 'JobName_s !in~ (weekly) and JobName_s !in~ (manual)' "left out of learned cadences"
+  assert_contains "$query" 'tostring(line.event) == "run_complete" and toint(line.errored) == 0' "real scans only"
+  assert_contains "$query" 'now() - lastok > 180h' "weekly allowance"
+}
+
+# A repo on Google Cloud or AWS posts no drift rows, so its old ones must not read overdue.
+test_heartbeats_leaves_out_repos_off_azure() {
   stub_az '[]'
   stub gh <<'SH'
-printf '[{"name":"health","repositoryTopics":[{"name":"gcp"}]},{"name":"career","repositoryTopics":[{"name":"azure"}]},{"name":"renovate","repositoryTopics":null}]'
+printf '[{"name":"health","repositoryTopics":[{"name":"gcp"}]},{"name":"career","repositoryTopics":[{"name":"azure"}]},{"name":"renovate","repositoryTopics":null},{"name":"repo-agent","repositoryTopics":[{"name":"aws"}]}]'
 SH
 
   run "$ROOT/scripts/check-heartbeats.sh" ws-123 sub-1
   assert_eq "$status" 0 status
-  assert_eq "$(jq -r .query "$tmp/body" | sed -n 2p)" 'let repos = dynamic(["career","renovate"]);' repos
+  assert_eq "$(jq -r .query "$tmp/body" | sed -n 4p)" 'let repos = dynamic(["career","renovate"]);' repos
 }
 
 test_heartbeats_lists_the_owners_repos() {

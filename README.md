@@ -102,14 +102,18 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   of `ContainerAppSystemLogs_CL` (no job list to maintain) and records one
   `heartbeat` row per job: `overdue` once its last success is older than 1.5x
   its longest normal gap, or `removed` once Resource Graph no longer lists
-  the job, so a deliberately deleted one doesn't alert. A log alert can look back only two days, too short
+  the job, so a deliberately deleted one doesn't alert. security-testing's ZAP
+  jobs are the exception, because each deploy's self-check completes them
+  without scanning: the passive one is `overdue` after 7.5 days without a
+  `run_complete` line that reports no errored target, and the active one, only
+  run by hand, always reads `ok`. A log alert can look back only two days, too short
   for a weekly job, which is why this isn't an Azure Monitor rule. It also
   records a `check:` heartbeat for each daily check that writes `OpsEvents_CL`
   (each root's drift, cost-feed, vuln-feed, delivery-feed, expiry, session), `overdue` after 36 hours
   without a row, so a run that dies before it can post isn't silent. A drift
-  root whose repo is renamed, archived, deleted or on Google Cloud (health's)
-  reads `removed` instead: `gh repo list` gives the live repos, less those with
-  the `gcp` topic.
+  root whose repo is renamed, archived, deleted, on Google Cloud (health's) or
+  on AWS (repo-agent's) reads `removed` instead: `gh repo list` gives the live
+  repos, less those with the `gcp` or `aws` topic.
   `scripts/post-ops-events.sh` posts the rows for every scheduled check.
 - **Session resources are checked here, nightly.** `schedule-session-resources.yml`
   runs `scripts/check-session-resources.sh`, one Resource Graph query for
