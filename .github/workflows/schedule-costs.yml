@@ -44,7 +44,7 @@ jobs:
           jq -r '"Seven days: \(length) row(s), \(map(.Cost) | add // 0 | . * 100 | round / 100) \(.[0].Currency // "")."' \
             "$RUNNER_TEMP/costs.json" >> "$GITHUB_STEP_SUMMARY"
 
-      # Without a login there is no way to post, and ops_events_silent would not notice one quiet feed.
+      # Without a login there is no way to post.
       - name: Record the feed's outcome
         if: always() && steps.login.outcome == 'success'
         env:

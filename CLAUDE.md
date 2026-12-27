@@ -60,8 +60,8 @@ and workspace resolved by name, never by remote state.
   pull. The placeholder answers 200 on every path on `$PORT`, which is why
   `PORT` is set. The first deploy puts obsview on.
 - **Scale to zero**, cold start accepted (decided at the obsview cutover,
-  2026-11-17). It is opened a few times a week. Alerting lives in Azure
-  Monitor, so nothing depends on it being awake.
+  2026-11-17). It is opened a few times a week, and the daily estate check
+  reads it over MCP each morning, which wakes it: nothing needs it to stay awake.
 - **The app repos' shared smoke test** (jay-withers/workflows'
   `scripts/smoke.sh`, which `make smoke` fetches at the commit cd-publish
   pins; no copy here): `/healthz` must report the tag, then `/readyz`, which queries
@@ -138,8 +138,8 @@ and workspace resolved by name, never by remote state.
   The app's own identity has `Log Analytics Reader` on the workspace and
   nothing else, and needs nothing more: costs reach it as `Costs_CL` rows.
 - **Every `session` category gets a row on every run**, `ok` when nothing is
-  up. The alert takes the latest row per Kind and Name, so dropping the `ok`
-  rows would leave a deleted firewall's alert lit. A new category goes in the
+  up. Checks take the latest row per Kind and Name, so dropping the `ok`
+  rows would leave a deleted firewall's check failing. A new category goes in the
   script's list *and* its KQL `case`.
 - **Cost areas are fixed groups of resource groups**, so each keeps its
   colour whatever the month's ranking. A new resource group falls into
