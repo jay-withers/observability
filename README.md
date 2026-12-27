@@ -121,7 +121,7 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   session: a firewall, a running AKS cluster, a VM that isn't deallocated, a
   non-Developer bastion, a VPN, application or NAT gateway, a Container Apps
   workload profile. It records one `session` row per category, `ok` or
-  `running`, and the platform's `ops_event_bad` alert fires on `running`. To
+  `running`, and obsview and the daily estate check flag `running`. To
   keep one overnight on purpose, tag it `session-until=YYYY-MM-DD`.
   `make sessions` prints the rows locally.
 - **Costs are read here, daily.** `schedule-costs.yml` runs
@@ -129,8 +129,8 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   per resource and service (Azure revises a day for about three) and
   posts them to `Costs_CL`, with each row's resource group read from its
   resource ID (the query takes two groupings at most). The run also records a `cost-feed` row in
-  `OpsEvents_CL`, so a broken feed alerts instead of leaving the dashboard
-  stale. Both checks run as this repo's pipeline identity, whose subscription
+  `OpsEvents_CL`, so a broken feed shows as a failed check instead of leaving the
+  dashboard stale. Both checks run as this repo's pipeline identity, whose subscription
   Reader is enough for Resource Graph and Cost Management. `make costs` prints
   the rows locally.
 - **Security findings are read here, daily.** `schedule-vulnerabilities.yml`
