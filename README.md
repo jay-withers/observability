@@ -378,8 +378,8 @@ the budget's burn-down by day.
 | Job runs | Job executions that completed | 95% | `ContainerAppSystemLogs_CL` |
 | Deploys | Deploys that succeeded | 90% | `Deployments_CL` |
 
-Availability and latency apply to apps with ingress; repo-agent and
-security-testing run jobs only. An app is *within budget* with a quarter or
+Availability and latency apply to apps with ingress; security-testing runs
+jobs only. An app is *within budget* with a quarter or
 more of every budget left, *at risk* under a quarter, and *budget spent* at
 none. The targets are `Slo.Objectives` in `app/src/Obsview/Slo.cs`. Alerting
 stays in Azure Monitor: these pages only show the figures.

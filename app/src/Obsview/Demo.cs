@@ -10,7 +10,6 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         ("health", "health"),
         ("career", "career"),
         ("observability", "obsview"),
-        ("repo-agent", "repoagent"),
         ("security-testing", "scanner"),
         ("market-agent", "api"),
     ];
@@ -23,7 +22,6 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         "caj-career-dev-backup",
         "caj-career-dev-digest",
         "caj-marketagent-dev-daily-summary",
-        "caj-repoagent-dev-scan",
         "caj-sectest-dev-zap",
     ];
 
@@ -75,7 +73,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         ("caj-gymlog-dev-garmin", "ERROR garmin: login failed (HTTP 429), retrying in {n}s", 0.4),
         ("ca-career-dev", "ERROR sources: job board {n} timed out", 0.2),
         ("ca-marketagent-dev", "CRITICAL risk: order {n} rejected: position limit exceeded", 0.15),
-        ("caj-repoagent-dev-scan", "ERROR github: 502 Bad Gateway from api.github.com", 0.3),
+        ("caj-sectest-dev-zap", "ERROR zap: target timed out", 0.3),
     ];
 
     /// <summary>Career had a bad evening and market-agent's api is slow; the rest are healthy.</summary>

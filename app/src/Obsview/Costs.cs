@@ -69,7 +69,6 @@ public static class Costs
         ["rg-career-dev"] = "apps",
         ["rg-finances-dev"] = "apps",
         ["rg-sectest-dev"] = "apps",
-        ["rg-repoagent-dev"] = "apps",
         ["rg-observability-dev"] = "apps",
         ["rg-marketagent-dev"] = "market-agent",
         ["rg-aks-dev"] = "aks",

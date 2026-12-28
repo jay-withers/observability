@@ -11,8 +11,8 @@ public partial class RoutesTests
     [GeneratedRegex("href=\"#([a-z]+)\"")]
     private static partial Regex Anchor();
 
-    [GeneratedRegex("""href="/slo/repo-agent.*?</a>""", RegexOptions.Singleline)]
-    private static partial Regex RepoAgentSloTile();
+    [GeneratedRegex("""href="/slo/security-testing.*?</a>""", RegexOptions.Singleline)]
+    private static partial Regex JobOnlySloTile();
 
     [GeneratedRegex("""<a class="card nav-tile" href="/slo\?days=7".*?</a>""", RegexOptions.Singleline)]
     private static partial Regex HomeSloTile();
@@ -243,7 +243,7 @@ public partial class RoutesTests
     {
         using var app = new TestApp();
         using var client = await app.SignedIn();
-        var tile = RepoAgentSloTile().Match(await Text(client, "/slo"));
+        var tile = JobOnlySloTile().Match(await Text(client, "/slo"));
         Assert.True(tile.Success);
         Assert.Contains("Job runs", tile.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("Availability", tile.Value, StringComparison.Ordinal);
@@ -251,7 +251,7 @@ public partial class RoutesTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("repo-agent")]
+    [InlineData("security-testing")]
     [InlineData("observability")]
     public async Task Slo_app_page_renders_each_sli_with_a_burndown(string slug)
     {
