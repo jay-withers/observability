@@ -46,10 +46,13 @@ jobs:
     permissions:
       id-token: write
       contents: read
-      issues: write # the deploy-failed issue
+      issues: write # the deploy-failed and deploy-pending issues
+      actions: read # wait-for-terraform
     uses: jay-withers/workflows/.github/workflows/container-apps-deploy.yml@c3931ca6e70a103b41c093d4ecf0deb38a97bc6d # v1.50.0
     with:
       version: ${{ inputs.version }}
+      deploy-on-merge: no-majors
+      wait-for-terraform: cd-terraform.yml
       # A broken template or a CSP block rolls the release back.
       browser-check: true
       verify-images: ghcr.io/${{ github.repository }}/obsview

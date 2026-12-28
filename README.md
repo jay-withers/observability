@@ -322,9 +322,13 @@ SHA, apart from the scheduled checks, which run this repo's scripts.
   and the workflows.
 - **cd-tag** → **cd-publish**: a release on every merge, publishing
   `ghcr.io/jay-withers/observability/obsview` and deploying it with the
-  shared smoke test and rollback, like any app.
-- **cd-terraform**: plans dev on merge and opens a `terraform-pending` issue;
-  run it by hand to apply.
+  shared smoke test and rollback, like any app. A release with a major
+  dependency update, or while Terraform is waiting or failed, opens a
+  `deploy-pending` issue instead.
+- **cd-terraform**: applies dev on merge, before the release deploys. A plan
+  that deletes or replaces anything applies nothing: it opens a
+  `terraform-pending` issue, and **Actions → cd-terraform → Run workflow**
+  applies it.
 - **schedule-expiry**, **schedule-heartbeats**, **schedule-session-resources**,
   **schedule-costs**, **schedule-vulnerabilities** and **schedule-delivery**: the nightly and daily checks described in
   [How it fits together](#how-it-fits-together). Each can also be run by hand.

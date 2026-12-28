@@ -1,7 +1,7 @@
 name: cd-terraform
 
-# Plans dev on merge and applies only when run by hand; a plan with changes opens a
-# `terraform-pending` issue. Grant RBAC to explicit object IDs, never to "whoever applies",
+# Applies dev on merge, unless the plan deletes or replaces anything: that opens a
+# `terraform-pending` issue and waits for a run by hand. Grant RBAC to explicit object IDs, never to "whoever applies",
 # or every run moves the grant to the pipeline identity.
 on:
   push:
@@ -45,3 +45,4 @@ jobs:
     with:
       environment: dev
       apply: ${{ github.event_name == 'workflow_dispatch' }}
+      apply-on-merge: true
