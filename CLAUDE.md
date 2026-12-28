@@ -399,7 +399,9 @@ SHA with the tag as a comment, the same set health uses:
   `mise.toml` is in its path filter).
 - `cd-tag` → `cd-publish` (when `app/` changed) → `container-apps-deploy`,
   which deploys and smoke-tests `obsview`.
-- `cd-terraform`: plans dev on merge; applies when run by hand.
+- `cd-terraform`: applies dev on merge, before the release deploys, unless the
+  plan deletes or replaces anything: that waits for a run by hand. So removing
+  a container app secret takes two PRs, the deploy that stops using it first.
 
 Required checks are set in github-repos: `pre-commit / Pre-commit`,
 `terraform / Terraform` and `test / Test`.
