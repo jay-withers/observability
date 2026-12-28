@@ -165,13 +165,19 @@ To set it up, once, after the Terraform that adds the session key is live:
 2. Run them in a shell signed in to Azure as yourself. The last one prints a
    `microsoft_client_id` line.
 3. Add that line to `terraform/environments/dev.tfvars` and merge it.
-4. Once cd-terraform has finished, run cd-publish with the live release's tag
-   (`make deployed-tag`). A Terraform change alone doesn't reach the app.
+4. Once cd-terraform has finished successfully, run cd-publish with the live
+   release's tag (`make deployed-tag`). A Terraform change alone doesn't reach
+   the app, and a cd-publish started by hand doesn't wait for one.
 5. Open <https://observability.jaywithers.uk/login>, choose **Sign in with
    Microsoft**, and check you land on the home page.
 
 You are always on the list, from the `TF_VAR_ADMINISTRATOR_OBJECT_ID` variable
 github-repos sets.
+
+**Hold off adding anyone else for now.** cd-terraform prints every `TF_VAR_*`
+variable, and this repo's Actions logs are public, so the steps below would
+publish their object ID. Wait until the shared workflow takes the list as a
+secret.
 
 **To add someone else**, whether or not they have a Microsoft account:
 
@@ -183,22 +189,26 @@ github-repos sets.
 3. Copy the **Object ID** from their user page into this repo's `dev`
    environment variable `TF_VAR_MICROSOFT_GUEST_OBJECT_IDS`, a JSON list:
    `["<object id>", "<object id>"]`. Never commit it.
-4. Start a new cd-terraform run, then cd-publish with the live release's tag.
+4. Start a new cd-terraform run. Only once it has finished successfully, run
+   cd-publish with the live release's tag: started sooner, it deploys the old
+   list.
 
 **To remove someone**, take their ID out of that variable (`[]` when it is
-empty) and repeat step 4, which ends their session. Then remove them from **Users
+empty) and repeat step 4. Their session ends when cd-publish has finished, not
+before, so check that it succeeded. Then remove them from **Users
 and groups**. If they know the passcode, change that too, which signs everyone
 out: `make init`, then
 `terraform -chdir=terraform apply -var-file=environments/dev.tfvars -replace=random_password.passcode`,
 and restart obsview's active revision.
 
-**To turn it off**, delete the `microsoft_client_id` line, merge, and run
-cd-publish as in step 4. The button goes, and everyone who used it is signed
+**To turn it off**, delete the `microsoft_client_id` line and merge. Once
+cd-terraform has finished successfully, run cd-publish with the live release's
+tag. The button goes, and everyone who used it is signed
 out. Then delete the app registration.
 
 If the button is missing, look in `make logs` for "Microsoft sign-in is off",
-which names the setting at fault. If signing in fails, the line there has
-Microsoft's `AADSTS` error code.
+which names the setting at fault. If signing in fails, the line there says why, with
+Microsoft's `AADSTS` error code if it gave one.
 
 ## First-time setup
 
@@ -323,7 +333,7 @@ Microsoft sign-in opens `/mcp`. Without the right token it answers 401, and to a
 405: no stream is kept open, so the app still scales to zero.
 
 To change the token, `make init`, then
-`terraform -chdir=terraform apply -replace=random_password.mcp_token` (a local
+`terraform -chdir=terraform apply -var-file=environments/dev.tfvars -replace=random_password.mcp_token` (a local
 apply, like the custom domain's), restart obsview's active revision (a secret
 change makes no new revision, and a running replica keeps the old value), then
 add the connector again with the new token. To turn `/mcp` off, take

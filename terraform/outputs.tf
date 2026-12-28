@@ -70,7 +70,7 @@ output "microsoft_tenant_id" {
 }
 
 output "microsoft_allowed_object_ids" {
-  description = "Who may sign in with Microsoft, which `make deploy` sets as MICROSOFT_ALLOWED_OBJECT_IDS. Sensitive, to stay out of a public PR's plan."
+  description = "Who may sign in with Microsoft, which `make deploy` sets as MICROSOFT_ALLOWED_OBJECT_IDS. Sensitive, to keep it out of the plan."
   value       = join(",", distinct(concat([var.administrator_object_id], var.microsoft_guest_object_ids)))
   sensitive   = true
 }

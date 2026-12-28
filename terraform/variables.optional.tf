@@ -49,7 +49,7 @@ variable "microsoft_client_id" {
 }
 
 variable "microsoft_guest_object_ids" {
-  description = "Entra object IDs of the people besides the owner who may sign in with Microsoft. Not committed: CI reads it from the TF_VAR_MICROSOFT_GUEST_OBJECT_IDS variable, set by hand on the `dev` environment; without TF_VAR_microsoft_guest_object_ids exported, a local run empties the list."
+  description = "Entra object IDs of the people besides the owner who may sign in with Microsoft. Not committed: CI reads it from the TF_VAR_MICROSOFT_GUEST_OBJECT_IDS variable, set by hand on the `dev` environment. cd-terraform prints that variable in public Actions logs, so leave it unset until the shared workflow takes it as a secret. Without TF_VAR_microsoft_guest_object_ids exported, a local run empties the list."
   type        = list(string)
   default     = []
   sensitive   = true

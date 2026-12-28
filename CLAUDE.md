@@ -141,10 +141,15 @@ and workspace resolved by name, never by remote state.
   next apply. It reads every output before touching the app, so a missing
   one stops the deploy instead of writing an empty value; only
   `microsoft_client_id` may be empty.
-- **Object IDs are never committed: this repo is public.** The owner's and the
-  guests' come from `TF_VAR_*` environment variables, their output is
+- **Object IDs aren't committed, but they aren't private either.** The owner's
+  and the guests' come from `TF_VAR_*` environment variables, and workflows'
+  `terraform-deploy.yml` prints every one of those in public Actions logs. So
+  add no guests until it takes the list as a secret. Here their output is
   sensitive, and `make deploy` silences az, which would print the env. A local
   apply without the guests' variable exported empties the list.
+- **A cd-publish started by hand doesn't wait for cd-terraform.** Run too soon
+  after a change to who may sign in, it deploys the old list, and someone removed
+  stays signed in.
 - **A container app secret can't be removed while a revision's env
   references it.** Drop the env reference in `make deploy` and deploy it
   before the Terraform change that removes the secret (as Grafana's
