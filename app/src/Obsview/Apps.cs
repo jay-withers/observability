@@ -38,7 +38,6 @@ public static class Apps
         new("career", "Career", "career", ["career.jaywithers.uk"]),
         new("market-agent", "Market agent", "marketagent", ["marketagent.jaywithers.uk"]),
         new("security-testing", "Security testing", "sectest", Serves: false),
-        new("repo-agent", "Repo agent", "repoagent", Serves: false),
         new("observability", "Observability", "observability", ["observability.jaywithers.uk"]),
     ];
 

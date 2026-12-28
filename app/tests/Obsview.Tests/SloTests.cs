@@ -150,7 +150,7 @@ public partial class SloTests
     public void An_apps_report_is_its_own_rows_and_worst_status()
     {
         var gym = Apps.Find("health")!;
-        var agent = Apps.Find("repo-agent")!;
+        var scanner = Apps.Find("security-testing")!;
         HttpHour[] hours = [new(Now, "ca-gymlog-dev", 100, 0, 100, 100), new(Now, "ca-finances-dev", 100, 100, 100, 0)];
         JobRun[] runs = [new(Now, "caj-gymlog-dev-backup", false)];
         var report = Apps.SloReportFor(gym, hours, runs, [], Now);
@@ -162,7 +162,7 @@ public partial class SloTests
         Assert.Same(byKey["jobs"], report.LeastBudget);
         // No deploys: measured leaves it out; a job-only app has no request SLIs.
         Assert.Equal(["availability", "latency", "jobs"], report.Measured.Select(s => s.Objective.Key));
-        Assert.Equal(["jobs", "deploys"], Apps.SloReportFor(agent, hours, runs, [], Now).Slis.Select(s => s.Objective.Key));
+        Assert.Equal(["jobs", "deploys"], Apps.SloReportFor(scanner, hours, runs, [], Now).Slis.Select(s => s.Objective.Key));
     }
 
     [Fact]
