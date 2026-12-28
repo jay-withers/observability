@@ -1,5 +1,5 @@
 variable "administrator_object_id" {
-  description = "Entra object ID of the owner, who may always sign in with Microsoft. Not committed, though cd-terraform prints it in its logs: CI reads it from the TF_VAR_ADMINISTRATOR_OBJECT_ID variable github-repos sets on the `dev` environment; a local plan needs TF_VAR_administrator_object_id exported."
+  description = "Entra object ID of the owner, who may always sign in with Microsoft. Not committed: CI reads it from the TF_VAR_ADMINISTRATOR_OBJECT_ID variable github-repos sets on the `dev` environment; a local plan needs TF_VAR_administrator_object_id exported."
   type        = string
   sensitive   = true
 

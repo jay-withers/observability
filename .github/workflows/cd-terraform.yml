@@ -42,6 +42,7 @@ jobs:
       contents: read
       issues: write # the terraform-pending and deploy-failed issues
     uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@c3931ca6e70a103b41c093d4ecf0deb38a97bc6d # v1.50.0
+    secrets: inherit # TF_VAR_MICROSOFT_GUEST_OBJECT_IDS
     with:
       environment: dev
       apply: ${{ github.event_name == 'workflow_dispatch' }}

@@ -174,11 +174,6 @@ To set it up, once, after the Terraform that adds the session key is live:
 You are always on the list, from the `TF_VAR_ADMINISTRATOR_OBJECT_ID` variable
 github-repos sets.
 
-**Hold off adding anyone else for now.** cd-terraform prints every `TF_VAR_*`
-variable, and this repo's Actions logs are public, so the steps below would
-publish their object ID. Wait until the shared workflow takes the list as a
-secret.
-
 **To add someone else**, whether or not they have a Microsoft account:
 
 1. In the [Entra admin center](https://entra.microsoft.com), choose **Users →
@@ -186,15 +181,23 @@ secret.
    the emailed invitation; without a Microsoft account, they sign in with a code
    Microsoft emails them.
 2. Under **Enterprise applications → obsview → Users and groups**, add them.
-3. Copy the **Object ID** from their user page into this repo's `dev`
-   environment variable `TF_VAR_MICROSOFT_GUEST_OBJECT_IDS`, a JSON list:
-   `["<object id>", "<object id>"]`. Never commit it.
-4. Start a new cd-terraform run. Only once it has finished successfully, run
+3. Copy the **Object ID** from their user page, and add it to your list of
+   everyone but you, as JSON on one line: `["<object id>", "<object id>"]`.
+   Keep the full list in your password manager: GitHub can't show it again, and
+   each change replaces the whole of it. Never commit it.
+4. Run this and paste the list when it asks:
+
+   ```bash
+   gh secret set TF_VAR_MICROSOFT_GUEST_OBJECT_IDS --env dev --repo jay-withers/observability
+   ```
+
+   Always a secret, never a variable: variables show in the public Actions logs.
+5. Start a new cd-terraform run. Only once it has finished successfully, run
    cd-publish with the live release's tag: started sooner, it deploys the old
    list.
 
-**To remove someone**, take their ID out of that variable (`[]` when it is
-empty) and repeat step 4. Their session ends when cd-publish has finished, not
+**To remove someone**, take their ID out of the saved list (`[]` when nobody is
+left) and repeat steps 4 and 5. Their session ends when cd-publish has finished, not
 before, so check that it succeeded. Then remove them from **Users
 and groups**. If they know the passcode, change that too, which signs everyone
 out: `make init`, then
@@ -273,7 +276,8 @@ group, which cd-terraform's identity cannot write to, and the provider cannot
 finish the bind itself (hashicorp/terraform-provider-azurerm#27362). Every
 local plan or apply needs `TF_VAR_administrator_object_id` exported, and
 `TF_VAR_microsoft_guest_object_ids` too if there are guests, or it empties the
-list (`gh variable list --env dev` shows both).
+list. `gh variable list --env dev` shows the first; the second is the list you
+saved in [Signing in](#signing-in).
 obsview's links are relative, apart from the Microsoft button's, which uses
 `PUBLIC_URL`: `make deploy` sets it from Terraform. A new domain also needs its
 `/login/microsoft/callback` added to the app registration's redirect URIs.
