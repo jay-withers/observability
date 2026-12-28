@@ -195,13 +195,14 @@ public sealed partial class MicrosoftSignIn(Settings settings, Session session, 
             return Refusal.Expired;
         }
 
-        if (query["error"].ToString() is { Length: > 0 } error)
+        if (query["error"] == "access_denied")
         {
-            return error == "access_denied" ? Refusal.Cancelled : Refusal.Failed;
+            return Refusal.Cancelled;
         }
 
-        if (query["code"].ToString() is not { Length: > 0 } code)
+        if (query["code"].ToString() is not { Length: > 0 } code || query.ContainsKey("error"))
         {
+            LogNoCode();
             return Refusal.Failed;
         }
 
@@ -292,6 +293,9 @@ public sealed partial class MicrosoftSignIn(Settings settings, Session session, 
 
     private static string? Text(JsonElement claims, string name) =>
         claims.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Microsoft sign-in failed: Microsoft sent back no code")]
+    private partial void LogNoCode();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Microsoft sign-in refused: too many at once")]
     private partial void LogBusy();

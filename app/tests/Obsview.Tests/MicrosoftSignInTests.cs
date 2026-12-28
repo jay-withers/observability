@@ -219,10 +219,13 @@ public sealed class MicrosoftSignInTests
     public async Task A_sign_in_microsoft_ends_gets_a_plain_message(string rest, string message)
     {
         var entra = new FakeEntra();
-        using var app = App(entra);
+        var logs = new CapturedLogs();
+        using var app = App(entra, logs: logs);
         using var browser = app.Browser();
         using var response = await Return(browser, (await Begin(browser, entra))["state"], rest);
         await Refused(response, message);
+        // Cancelling is a choice; the rest is for whoever reads the logs to put right.
+        Assert.Equal(message.Contains("didn't work", StringComparison.Ordinal), logs.Lines.Any(l => l.Contains("Microsoft sent back no code", StringComparison.Ordinal)));
         Assert.Contains(Button, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Empty(entra.Calls);
     }
