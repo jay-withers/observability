@@ -9,11 +9,11 @@ IMAGE_TAG_EXPLICIT := $(filter-out file,$(origin IMAGE_TAG))
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode mcp-token expiry sessions costs vulns delivery
+.PHONY: help install lint test typecheck app-test app-lint app-vendor run init fmt validate plan apply outputs build push deploy deployed-tag smoke url logs secrets dns bind-domain passcode mcp-token microsoft-sign-in expiry sessions costs vulns delivery
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 install: ## Install mise tools, pre-commit hooks and the app's NuGet packages
 	mise install
@@ -93,9 +93,11 @@ deploy: ## Roll an image tag onto obsview, with its env (IMAGE_TAG required)
 	terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl
 	@# Every output read up front, each one checked: inside the update's
 	@# arguments a failed read would become an empty string, and
-	@# --replace-env-vars would write it over the good value.
+	@# --replace-env-vars would write it over the good value. Only
+	@# microsoft_client_id may be empty, which turns Microsoft sign-in off.
+	@# az prints nothing: it would repeat the object IDs into a public log.
 	set -eu; \
-	out() { v="$$(terraform -chdir=$(TF_DIR) output -raw "$$1")" && [ -n "$$v" ] \
+	out() { v="$$(terraform -chdir=$(TF_DIR) output -raw "$$1")" && { [ -n "$$v" ] || [ "$$1" = microsoft_client_id ]; } \
 		|| { echo "error: terraform output $$1 is missing or empty; apply first" >&2; exit 1; }; \
 		printf '%s' "$$v"; }; \
 	app="$$(out container_app_name)"; \
@@ -103,7 +105,12 @@ deploy: ## Roll an image tag onto obsview, with its env (IMAGE_TAG required)
 	workspace="$$(out workspace_id)"; \
 	client="$$(out identity_client_id)"; \
 	out mcp_token >/dev/null; \
-	az containerapp update --name "$$app" --resource-group "$$rg" \
+	public_url="$$(out url)"; \
+	ms_client="$$(out microsoft_client_id)"; \
+	ms_tenant="$$(out microsoft_tenant_id)"; \
+	ms_allowed="$$(out microsoft_allowed_object_ids)"; \
+	session_secret="$$(out session_key_secret)"; \
+	az containerapp update --name "$$app" --resource-group "$$rg" --output none \
 		--image $(IMAGE_REGISTRY)/obsview:$(IMAGE_TAG) \
 		--replace-env-vars \
 			IMAGE_TAG=$(IMAGE_TAG) \
@@ -112,7 +119,12 @@ deploy: ## Roll an image tag onto obsview, with its env (IMAGE_TAG required)
 			WORKSPACE_ID="$$workspace" \
 			AZURE_CLIENT_ID="$$client" \
 			APP_PASSCODE=secretref:passcode \
-			MCP_TOKEN=secretref:mcp-token
+			MCP_TOKEN=secretref:mcp-token \
+			PUBLIC_URL="$$public_url" \
+			$${ms_client:+"MICROSOFT_CLIENT_ID=$$ms_client"} \
+			MICROSOFT_TENANT_ID="$$ms_tenant" \
+			MICROSOFT_ALLOWED_OBJECT_IDS="$$ms_allowed" \
+			SESSION_KEY="secretref:$$session_secret"
 
 deployed-tag: ## Print the image tag live on obsview
 	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
@@ -172,9 +184,10 @@ logs: ## Tail obsview's logs
 		--container obsview --follow
 
 secrets: ## Print how obsview's secrets are set (Terraform generates them)
-	@echo "obsview has no Key Vault and nothing to set by hand: Terraform generates the passcode and"
-	@echo "the /mcp token and stores them as the Container Apps secrets 'passcode' (APP_PASSCODE) and"
-	@echo "'mcp-token' (MCP_TOKEN). make passcode and make mcp-token print them."
+	@echo "obsview has no Key Vault and nothing to set by hand: Terraform generates the passcode,"
+	@echo "the /mcp token and a key for Microsoft sessions, and stores them as the Container Apps secrets"
+	@echo "'passcode' (APP_PASSCODE), 'mcp-token' (MCP_TOKEN) and 'session-key' (SESSION_KEY)."
+	@echo "make passcode and make mcp-token print the first two."
 
 passcode: ## Print obsview's passcode
 	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
@@ -184,6 +197,12 @@ mcp-token: ## Print the bearer token for obsview's /mcp (Claude's custom connect
 	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
 	@terraform -chdir=$(TF_DIR) output -raw mcp_token; echo
 
+microsoft-sign-in: ## Print the az commands that set up Microsoft sign-in, for the owner to run once
+	@terraform -chdir=$(TF_DIR) init -reconfigure -backend-config=backends/$(ENV).hcl >/dev/null
+	@tenant="$$(terraform -chdir=$(TF_DIR) output -raw microsoft_tenant_id)" && \
+		principal="$$(terraform -chdir=$(TF_DIR) output -raw identity_principal_id)" && \
+		url="$$(terraform -chdir=$(TF_DIR) output -raw url)" && \
+		scripts/microsoft-sign-in.sh "$$tenant" "$$principal" "$$url"
 
 expiry: ## Print the TLS expiry rows schedule-expiry.yml would record
 	scripts/check-expiry.sh scripts/expiry-hosts.txt

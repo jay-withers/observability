@@ -11,7 +11,7 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 5.0"
     }
-    # obsview's passcode and /mcp token.
+    # obsview's passcode, /mcp token and session key.
     random = {
       source  = "hashicorp/random"
       version = "~> 3.0"

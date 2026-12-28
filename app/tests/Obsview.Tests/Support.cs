@@ -77,6 +77,8 @@ internal sealed class TestApp : WebApplicationFactory<Program>
 
     public TimeProvider? Clock { get; init; }
 
+    public FakeEntra? Entra { get; init; }
+
     /// <summary>Run the start-up cache warm-up, which otherwise adds its queries to a test's record.</summary>
     public bool Warm { get; init; }
 
@@ -113,6 +115,12 @@ internal sealed class TestApp : WebApplicationFactory<Program>
                 {
                     services.Remove(warmer);
                 }
+            }
+
+            if (Entra is not null)
+            {
+                services.RemoveAll<EntraClient>();
+                services.AddSingleton(provider => Entra.Client(provider.GetRequiredService<ILogger<EntraClient>>()));
             }
 
             if (Clock is not null)

@@ -35,6 +35,31 @@ variable "platform_workspace_name" {
   default     = "log-platform-dev"
 }
 
+# --- sign in with Microsoft ----------------------------------------------------
+
+variable "microsoft_client_id" {
+  description = "Client ID of the Microsoft app registration, which the commands from `make microsoft-sign-in` create. Empty hides the button, leaving the passcode."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.microsoft_client_id == "" || can(regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", var.microsoft_client_id))
+    error_message = "microsoft_client_id must be empty or a lower-case GUID."
+  }
+}
+
+variable "microsoft_guest_object_ids" {
+  description = "Entra object IDs of the people besides the owner who may sign in with Microsoft. Not committed: CI reads it from the TF_VAR_MICROSOFT_GUEST_OBJECT_IDS variable, set by hand on the `dev` environment; without TF_VAR_microsoft_guest_object_ids exported, a local run empties the list."
+  type        = list(string)
+  default     = []
+  sensitive   = true
+
+  validation {
+    condition     = alltrue([for id in var.microsoft_guest_object_ids : can(regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", id))])
+    error_message = "microsoft_guest_object_ids must be lower-case Entra object ID GUIDs, not email addresses."
+  }
+}
+
 # --- the custom domain --------------------------------------------------------
 
 variable "custom_domain_name" {

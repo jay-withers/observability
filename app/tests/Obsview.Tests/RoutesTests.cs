@@ -69,7 +69,7 @@ public partial class RoutesTests
         using var response = await TestApp.LogIn(client, "nope");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.False(response.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Any(c => c.StartsWith(Session.CookieName, StringComparison.Ordinal)));
-        Assert.Contains("That is not it.", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Contains("That passcode isn't right.", WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()), StringComparison.Ordinal);
     }
 
     [Fact]

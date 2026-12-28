@@ -66,6 +66,13 @@ public static partial class Errors
     [GeneratedRegex("\"(?<method>[A-Z]+) (?<path>[^ ?\"]*)[^\"]*\" (?<status>5\\d\\d)")]
     private static partial Regex Access();
 
+    /// <summary>
+    /// A query string, up to the space or quote that ends it, but not the punctuation or closing
+    /// bracket of the text around it, or a dumped entry's escaped quote.
+    /// </summary>
+    [GeneratedRegex("""\?[\w.~%+&;\[\]-]+=(?:(?:[^\s"'<>\\]|\\(?!["']))*[^\s"'<>\\)\].,:;])?""")]
+    private static partial Regex Query();
+
     /// <summary>Rounded up to five minutes so the cache key holds still between loads.</summary>
     public static TimeSpan Window(DateTimeOffset since, DateTimeOffset now)
     {
@@ -104,7 +111,8 @@ public static partial class Errors
                 continue;
             }
 
-            lines.Add(new ErrorLine(when, row.Text("Workload"), row.Text("Log_s").Trim()));
+            // A sign-in callback's query string carries the code and state, whichever app logged it.
+            lines.Add(new ErrorLine(when, row.Text("Workload"), Query().Replace(row.Text("Log_s"), "").Trim()));
         }
 
         return lines;

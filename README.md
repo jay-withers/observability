@@ -67,8 +67,8 @@ How it works:
   build time with a pinned SHA-256 (`app/Dockerfile`), because the file is
   over the repo's 500 KB limit and a CDN would need the CSP opened to it.
   Tiles and sparklines are plain HTML and SVG, drawn server-side.
-- **A passcode gate**, the same signed-cookie scheme as health, from
-  `APP_PASSCODE`.
+- **A sign-in gate**: Microsoft, for the people you list, or a shared
+  passcode (`APP_PASSCODE`). See [Signing in](#signing-in).
 - **A read-only MCP server at `/mcp`** with its own bearer token, so Claude
   can answer questions about the estate (see
   [Asking Claude about the estate](#asking-claude-about-the-estate)).
@@ -77,7 +77,8 @@ Run it locally with `make run` (add `PORT=` if 8000 is taken). With no
 `WORKSPACE_ID` it serves generated demo data under a banner. Put
 `WORKSPACE_ID=<customer id>` in `.env` (from `.env.example`) after `az login` to read the real
 tables as yourself. The passcode is `local` unless `APP_PASSCODE` says
-otherwise. `make test` builds the app with warnings as errors and runs its
+otherwise; signing in with Microsoft needs the app's managed identity, so it
+works only when deployed. `make test` builds the app with warnings as errors and runs its
 tests along with the check scripts' tests; `make app-lint` checks its
 formatting. The .NET SDK comes from `mise.toml` (`make install`).
 
@@ -149,9 +150,55 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
 - **Alerting is not here.** It stays in Azure Monitor (azure-container-apps),
   so nothing depends on the app being awake.
 
-Sign in with the passcode from `make passcode`. The session lasts 30 days.
-There is no Entra single sign-on, by decision: it would need an app
-registration.
+## Signing in
+
+The passcode (`make passcode`) always works. **Sign in with Microsoft** appears
+above it once it is set up, and lets in only the people you list. Either way the
+session lasts 30 days.
+
+To set it up, once, after the Terraform that adds the session key is live:
+
+1. Run `make microsoft-sign-in`. It prints `az` commands and runs none of them.
+   They create an app registration for this tenant only, let you in, consent for
+   everyone it lets in, and trust the app's managed identity, so there is no
+   client secret to keep or renew.
+2. Run them in a shell signed in to Azure as yourself. The last one prints a
+   `microsoft_client_id` line.
+3. Add that line to `terraform/environments/dev.tfvars` and merge it.
+4. Once cd-terraform has finished, run cd-publish with the live release's tag
+   (`make deployed-tag`). A Terraform change alone doesn't reach the app.
+5. Open <https://observability.jaywithers.uk/login>, choose **Sign in with
+   Microsoft**, and check you land on the home page.
+
+You are always on the list, from the `TF_VAR_ADMINISTRATOR_OBJECT_ID` variable
+github-repos sets.
+
+**To add someone else**, whether or not they have a Microsoft account:
+
+1. In the [Entra admin center](https://entra.microsoft.com), choose **Users →
+   New user → Invite external user** and enter their email address. They accept
+   the emailed invitation; without a Microsoft account, they sign in with a code
+   Microsoft emails them.
+2. Under **Enterprise applications → obsview → Users and groups**, add them.
+3. Copy the **Object ID** from their user page into this repo's `dev`
+   environment variable `TF_VAR_MICROSOFT_GUEST_OBJECT_IDS`, a JSON list:
+   `["<object id>", "<object id>"]`. Never commit it.
+4. Start a new cd-terraform run, then cd-publish with the live release's tag.
+
+**To remove someone**, take their ID out of that variable (`[]` when it is
+empty) and repeat step 4, which ends their session. Then remove them from **Users
+and groups**. If they know the passcode, change that too, which signs everyone
+out: `make init`, then
+`terraform -chdir=terraform apply -var-file=environments/dev.tfvars -replace=random_password.passcode`,
+and restart obsview's active revision.
+
+**To turn it off**, delete the `microsoft_client_id` line, merge, and run
+cd-publish as in step 4. The button goes, and everyone who used it is signed
+out. Then delete the app registration.
+
+If the button is missing, look in `make logs` for "Microsoft sign-in is off",
+which names the setting at fault. If signing in fails, the line there has
+Microsoft's `AADSTS` error code.
 
 ## First-time setup
 
@@ -169,7 +216,8 @@ In order, once:
    `observability/obsview` → Package settings → Change visibility. New
    packages start private whatever the repository's visibility, and the
    container app has no pull secret.
-4. **`make apply` locally** (as yourself, `az login` first). It creates the
+4. **`make apply` locally** (as yourself, `az login` first, with
+   `TF_VAR_administrator_object_id` exported: your Entra object ID). It creates the
    workspace role assignment, which is outside this project's resource group
    and so beyond the pipeline identity. The group itself comes from
    github-repos (`create_resource_groups`, step 5), which must be applied
@@ -182,7 +230,8 @@ In order, once:
    applies, cd-publish deploys, and every deploy is recorded like any app's.
    Re-run the failed deploy from step 2 (or `make deploy IMAGE_TAG=<release>`)
    to replace the placeholder with obsview.
-6. **`make url`**, and sign in with `make passcode`.
+6. **`make url`**, and sign in with `make passcode`. [Signing in](#signing-in)
+   sets up Microsoft.
 7. **The security feed's GitHub App**, for `schedule-vulnerabilities` and
    `schedule-delivery`:
    - Create a GitHub App named `jay-withers-security-feed` (Settings →
@@ -211,8 +260,13 @@ what they should be). Both must resolve before the apply.
 Adding or changing the domain is a **local** `make apply`, then
 `make bind-domain`: the certificate is created in the platform's resource
 group, which cd-terraform's identity cannot write to, and the provider cannot
-finish the bind itself (hashicorp/terraform-provider-azurerm#27362).
-obsview's links are all relative, so it needs no setting for its own URL.
+finish the bind itself (hashicorp/terraform-provider-azurerm#27362). Every
+local plan or apply needs `TF_VAR_administrator_object_id` exported, and
+`TF_VAR_microsoft_guest_object_ids` too if there are guests, or it empties the
+list (`gh variable list --env dev` shows both).
+obsview's links are relative, apart from the Microsoft button's, which uses
+`PUBLIC_URL`: `make deploy` sets it from Terraform. A new domain also needs its
+`/login/microsoft/callback` added to the app registration's redirect URIs.
 The default `*.azurecontainerapps.io` URL keeps working, and the smoke test
 uses it.
 
@@ -246,7 +300,8 @@ are sent only when they are GitHub's. Never sent: the passcode, this token or
 anything else from the app's settings. Error lines and failed-run samples are
 sent as their first line only, with addresses, user agents, `Authorization`
 and cookie values, and query strings masked, as anyone can get text into a
-log; the pages show them whole. What else a tool returns goes to Claude,
+log; the pages show them whole but for query strings, as a sign-in callback's
+carries Microsoft's code. What else a tool returns goes to Claude,
 finding summaries included.
 
 To set it up:
@@ -263,8 +318,8 @@ To set it up:
    `https://observability.jaywithers.uk/mcp` and the token as its API key,
    which it sends as `Authorization: Bearer <token>`.
 
-The token opens `/mcp` only, never the pages, and the passcode cookie doesn't
-open `/mcp`. Without the right token it answers 401, and to anything but POST
+The token opens `/mcp` only, never the pages, and neither the passcode nor
+Microsoft sign-in opens `/mcp`. Without the right token it answers 401, and to anything but POST
 405: no stream is kept open, so the app still scales to zero.
 
 To change the token, `make init`, then
@@ -294,7 +349,7 @@ make build            # build the obsview image for linux/amd64
 make push             # push it to ghcr.io (needs write:packages)
 make deploy IMAGE_TAG=vX.Y.Z
 make logs             # tail obsview's logs
-make secrets          # says there's nothing to set: Terraform generates the passcode and the /mcp token
+make secrets          # says there's nothing to set: Terraform generates every secret
 make deployed-tag     # the image tag live on obsview
 make smoke IMAGE_TAG=vX.Y.Z
 make url              # obsview's URL
@@ -302,6 +357,7 @@ make dns              # the DNS records the custom domain needs
 make bind-domain      # finish binding the managed certificate after an apply
 make passcode         # obsview's passcode
 make mcp-token        # the bearer token for /mcp (Claude's custom connector)
+make microsoft-sign-in # the az commands that set up Microsoft sign-in, to run once
 make expiry           # the TLS expiry rows schedule-expiry would record
 make sessions         # the session-resource rows schedule-session-resources would record
 make costs            # the Costs_CL rows schedule-costs would record

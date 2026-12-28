@@ -10,3 +10,9 @@ resource "random_password" "mcp_token" {
   length  = 64
   special = false
 }
+
+# Helps sign Microsoft sessions, so the passcode alone can't forge one. Rotating it ends only those.
+resource "random_password" "session_key" {
+  length  = 64
+  special = false
+}

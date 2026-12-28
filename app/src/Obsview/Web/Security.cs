@@ -10,18 +10,53 @@ public sealed class Session(Settings settings, TimeProvider clock)
 {
     public const string CookieName = "obsview_session";
 
+    internal const int ClockSkewSeconds = 300;
+
+    private const string Person = "person.";
+
+    private readonly MicrosoftConfig? _microsoft = MicrosoftConfig.From(settings, out _);
+
     /// <summary>Derived from the passcode when <c>COOKIE_SECRET</c> is unset, so rotating the passcode logs everyone out.</summary>
     private byte[] SigningKey() => settings.CookieSecret.Length > 0
         ? Encoding.UTF8.GetBytes(settings.CookieSecret)
         : SHA256.HashData(Encoding.UTF8.GetBytes(settings.Passcode));
 
-    private string Sign(string issued) =>
-        Convert.ToHexStringLower(HMACSHA256.HashData(SigningKey(), Encoding.ASCII.GetBytes(issued)));
+    /// <summary>Both keys, so rotating either ends a named session, and neither alone can forge one.</summary>
+    private byte[] PeopleKey(MicrosoftConfig microsoft) =>
+        HMACSHA256.HashData(microsoft.SessionKey, (byte[])[.. Encoding.UTF8.GetBytes($"session.{CookieName}."), .. SigningKey()]);
+
+    private static string Sign(byte[] key, string text) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.ASCII.GetBytes(text)));
+
+    private string Now() => clock.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
 
     public string Issue()
     {
-        var issued = clock.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        return $"{issued}.{Sign(issued)}";
+        var issued = Now();
+        return $"{issued}.{Sign(SigningKey(), issued)}";
+    }
+
+    /// <summary>
+    /// A session good only while <paramref name="person"/> is on the list. The object ID is in the
+    /// signature, not the token, so the cookie doesn't reveal it.
+    /// </summary>
+    public string IssueFor(string person)
+    {
+        var microsoft = _microsoft ?? throw new InvalidOperationException("there are no named sessions without Microsoft sign-in");
+        var issued = Now();
+        return $"{Person}{issued}.{Sign(PeopleKey(microsoft), $"{Person}{issued}.{person}")}";
+    }
+
+    public void SetCookie(HttpResponse response, string token)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        response.Cookies.Append(CookieName, token, new CookieOptions
+        {
+            MaxAge = TimeSpan.FromSeconds(settings.CookieMaxAgeSeconds),
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = true,
+        });
     }
 
     public bool Valid(string? token)
@@ -32,34 +67,52 @@ public sealed class Session(Settings settings, TimeProvider clock)
             return false;
         }
 
-        var dot = token.IndexOf('.', StringComparison.Ordinal);
+        var named = token.StartsWith(Person, StringComparison.Ordinal);
+        var rest = named ? token[Person.Length..] : token;
+        var dot = rest.IndexOf('.', StringComparison.Ordinal);
         if (dot < 0)
         {
             return false;
         }
 
-        var issued = token[..dot];
-        var signature = token[(dot + 1)..];
+        var issued = rest[..dot];
+        var signature = rest[(dot + 1)..];
         // ASCII digits only: a "²" must read as invalid, never as an error.
         if (issued.Length == 0 || !issued.All(char.IsAsciiDigit) || !long.TryParse(issued, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
         {
             return false;
         }
 
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(signature), Encoding.UTF8.GetBytes(Sign(issued))))
+        // A token stamped by a fast clock would otherwise outlive its lifetime.
+        var age = clock.GetUtcNow().ToUnixTimeSeconds() - seconds;
+        if (age < -ClockSkewSeconds || age >= settings.CookieMaxAgeSeconds)
         {
             return false;
         }
 
-        return clock.GetUtcNow().ToUnixTimeSeconds() - seconds < settings.CookieMaxAgeSeconds;
+        if (!named)
+        {
+            return Same(signature, Sign(SigningKey(), issued));
+        }
+
+        if (_microsoft is null)
+        {
+            return false;
+        }
+
+        var key = PeopleKey(_microsoft);
+        return _microsoft.Allowed.Any(person => Same(signature, Sign(key, $"{Person}{issued}.{person}")));
     }
+
+    internal static bool Same(string presented, string expected) =>
+        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(presented), Encoding.UTF8.GetBytes(expected));
 
     /// <summary>Compared as bytes, in constant time, so a non-ASCII passcode (a £) works.</summary>
     public bool CheckPasscode(string presented)
     {
         ArgumentNullException.ThrowIfNull(presented);
         return settings.Passcode.Length > 0
-            && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(presented), Encoding.UTF8.GetBytes(settings.Passcode));
+            && Same(presented, settings.Passcode);
     }
 }
 

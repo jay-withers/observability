@@ -53,3 +53,31 @@ output "identity_client_id" {
   description = "Client ID of the app's managed identity, which `make deploy` sets as AZURE_CLIENT_ID."
   value       = azurerm_user_assigned_identity.this.client_id
 }
+
+output "identity_principal_id" {
+  description = "Principal ID of the app's managed identity, which the Microsoft app registration trusts (`make microsoft-sign-in`)."
+  value       = azurerm_user_assigned_identity.this.principal_id
+}
+
+output "microsoft_client_id" {
+  description = "Client ID of the Microsoft app registration, which `make deploy` sets as MICROSOFT_CLIENT_ID. Empty while sign-in with Microsoft is off."
+  value       = var.microsoft_client_id
+}
+
+output "microsoft_tenant_id" {
+  description = "The tenant people sign in to, which `make deploy` sets as MICROSOFT_TENANT_ID."
+  value       = data.azurerm_client_config.current.tenant_id
+}
+
+output "microsoft_allowed_object_ids" {
+  description = "Who may sign in with Microsoft, which `make deploy` sets as MICROSOFT_ALLOWED_OBJECT_IDS. Sensitive, to stay out of a public PR's plan."
+  value       = join(",", distinct(concat([var.administrator_object_id], var.microsoft_guest_object_ids)))
+  sensitive   = true
+}
+
+output "session_key_secret" {
+  description = "Name of the container app secret `make deploy` maps to SESSION_KEY. Missing until the secret exists."
+  value       = local.session_key_secret
+
+  depends_on = [azurerm_container_app.this]
+}
