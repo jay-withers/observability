@@ -30,7 +30,7 @@ jobs:
       id-token: write # provenance and SBOM attestations
       attestations: write
       security-events: write # Trivy findings to code scanning
-    uses: jay-withers/workflows/.github/workflows/docker.yml@c3931ca6e70a103b41c093d4ecf0deb38a97bc6d # v1.50.0
+    uses: jay-withers/workflows/.github/workflows/docker.yml@1331fa9396a9b46f2eee7ff684b1d6995c6e37ba # v1.51.0
     with:
       images: |
         [{"name": "obsview", "context": "app"}]
@@ -48,7 +48,7 @@ jobs:
       contents: read
       issues: write # the deploy-failed and deploy-pending issues
       actions: read # wait-for-terraform
-    uses: jay-withers/workflows/.github/workflows/container-apps-deploy.yml@c3931ca6e70a103b41c093d4ecf0deb38a97bc6d # v1.50.0
+    uses: jay-withers/workflows/.github/workflows/container-apps-deploy.yml@1331fa9396a9b46f2eee7ff684b1d6995c6e37ba # v1.51.0
     with:
       version: ${{ inputs.version }}
       deploy-on-merge: no-majors

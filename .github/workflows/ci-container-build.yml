@@ -44,7 +44,7 @@ jobs:
       contents: read
       security-events: write # Trivy findings to code scanning
       issues: write # build-failed issue, outside pull requests
-    uses: jay-withers/workflows/.github/workflows/docker.yml@c3931ca6e70a103b41c093d4ecf0deb38a97bc6d # v1.50.0
+    uses: jay-withers/workflows/.github/workflows/docker.yml@1331fa9396a9b46f2eee7ff684b1d6995c6e37ba # v1.51.0
     with:
       # `dotnet` checks the image's runtime matches mise.toml's SDK.
       images: |
