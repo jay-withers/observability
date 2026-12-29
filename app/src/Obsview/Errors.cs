@@ -73,6 +73,15 @@ public static partial class Errors
     [GeneratedRegex("""\?[\w.~%+&;\[\]-]+=(?:(?:[^\s"'<>\\]|\\(?!["']))*[^\s"'<>\\)\].,:;])?""")]
     private static partial Regex Query();
 
+    /// <summary>A sign-in's field and value: <c>code=…</c>, <c>'code': '…'</c> or <c>('code', '…')</c>.</summary>
+    [GeneratedRegex("""
+        (?<name>(?:(?<=\\u0026)|(?<![\w-]))
+          (?:(?<maybe>code|state)|client_secret|client_assertion|code_verifier|id_token|access_token|refresh_token)
+          (?:(?<quoted>\\*["'])\s*[:,=]|\s*(?<colon>:)|\s*=)\s*b?(?:\\*["'])?)
+        (?<value>[\w.~%+/=*!$-]+)
+        """, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex SignInField();
+
     /// <summary>Rounded up to five minutes so the cache key holds still between loads.</summary>
     public static TimeSpan Window(DateTimeOffset since, DateTimeOffset now)
     {
@@ -84,6 +93,34 @@ public static partial class Errors
     /// <summary>UUIDs first, so their hex segments aren't masked piecemeal.</summary>
     private static string MaskIds(string text) =>
         Digits().Replace(Hex().Replace(Uuid().Replace(text, "…"), "…"), "N");
+
+    private static string MaskSignIn(string text)
+    {
+        var quoted = SignInField().Matches(text).Where(f => f.Groups["quoted"].Success)
+            .Select(f => f.Groups["maybe"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var both = quoted.Contains("code") && quoted.Contains("state");
+        return SignInField().Replace(text, f => IsSecret(f, text, both) ? f.Groups["name"].Value + "…" : f.Value);
+    }
+
+    /// <summary>"code" and "state" are ordinary words too, so theirs must look like a sign-in's.</summary>
+    private static bool IsSecret(Match field, string text, bool both)
+    {
+        const int Long = 20;
+        var value = field.Groups["value"].Value;
+        var before = text.AsSpan(0, field.Index);
+        var after = text.AsSpan(field.Index + field.Length);
+        var inForm = before.EndsWith("&") || before.EndsWith("&amp;") || before.EndsWith("\\u0026")
+            || after.StartsWith("&") || after.StartsWith("\\u0026");
+        var random = value.Any(char.IsAsciiDigit) && value.Any(char.IsAsciiLetter);
+        if (random && value.Length >= Long)
+        {
+            return true;
+        }
+
+        return field.Groups["maybe"].Success
+            ? (inForm && !value.All(char.IsAsciiDigit)) || (random && both && field.Groups["quoted"].Success)
+            : !field.Groups["colon"].Success;
+    }
 
     public static Dictionary<string, int> Totals(IEnumerable<Row> rows)
     {
@@ -112,7 +149,8 @@ public static partial class Errors
             }
 
             // A sign-in callback's query string carries the code and state, whichever app logged it.
-            lines.Add(new ErrorLine(when, row.Text("Workload"), Query().Replace(row.Text("Log_s"), "").Trim()));
+            var message = MaskSignIn(Query().Replace(row.Text("Log_s"), ""));
+            lines.Add(new ErrorLine(when, row.Text("Workload"), message.Trim()));
         }
 
         return lines;

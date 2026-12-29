@@ -85,4 +85,41 @@ public class ErrorsTests
     [Fact]
     public void A_long_signature_is_cut_at_two_hundred_characters() =>
         Assert.Equal(200, Errors.Signature("ERROR " + new string('x', 400)).Length);
+
+    private static string Shown(string line) =>
+        Errors.Parse([R.Of(("TimeGenerated", R.At("2026-12-28T12:00:00Z")), ("Workload", "ca-a"), ("Log_s", line))]).Single().Message;
+
+    [Theory]
+    [InlineData("ERROR {'query_string': b'code=0.AX-s3kret&state=s3kret'}", "ERROR {'query_string': b'code=…&state=…'}")]
+    [InlineData("ERROR body=grant_type=authorization_code&code=0.AX~s3kret&client_secret=s3kret", "ERROR body=grant_type=authorization_code&code=…&client_secret=…")]
+    [InlineData("ERROR {\"body\":\"state=s3kret\\u0026code=0.AX-s3kret\"}", "ERROR {\"body\":\"state=…\\u0026code=…\"}")]
+    [InlineData("ERROR failed: {'code': '0.AX-s3kret', 'state': 's3kret'}", "ERROR failed: {'code': '…', 'state': '…'}")]
+    [InlineData("ERROR {\\\"state\\\":\\\"s3kret\\\",\\\"code\\\":\\\"0.AX-s3kret\\\"}", "ERROR {\\\"state\\\":\\\"…\\\",\\\"code\\\":\\\"…\\\"}")]
+    [InlineData("ERROR [('code', '0.AX-s3kret'), ('state', 's3kret')]", "ERROR [('code', '…'), ('state', '…')]")]
+    [InlineData("ERROR {'client_secret': 's3kret'}", "ERROR {'client_secret': '…'}")]
+    [InlineData("ERROR callback code=0.AXkAxyz-s3kret-s3kret state=abcdefghijklmnopqrstuvwxyz_ABCDEFGHIJ-0123", "ERROR callback code=… state=…")]
+    [InlineData("ERROR code: 4/0AeanS0abc-s3kret-s3kret", "ERROR code: …")]
+    public void Sign_in_secrets_are_masked_however_they_are_logged(string line, string shown) => Assert.Equal(shown, Shown(line));
+
+    [Theory]
+    [InlineData("ERROR upstream failed: status code=500 state=failed")]
+    [InlineData("ERROR process ended, exit code=137, state=OOMKilled")]
+    [InlineData("ERROR exit code: 1, state: Terminated")]
+    [InlineData("ERROR {\"error\":{\"code\":\"DeploymentActiveAndUneditable\",\"message\":\"busy\"}}")]
+    [InlineData("ERROR {'code': 'E11000', 'message': 'duplicate key'}")]
+    [InlineData("ERROR {\"code\":500,\"state\":\"Failed\"}")]
+    [InlineData("ERROR {'code': 'BackoffLimitExceeded', 'state': 'Failed'}")]
+    [InlineData("ERROR status_code=503&retry_state=waiting2")]
+    [InlineData("ERROR the client_secret is missing")]
+    [InlineData("ERROR invalid client_secret: expired")]
+    public void Ordinary_codes_and_states_are_kept(string line) => Assert.Equal(line, Shown(line));
+
+    [Fact]
+    public void A_very_long_line_is_masked_quickly()
+    {
+        var line = string.Concat(Enumerable.Repeat("'code' ", 20_000)) + string.Concat(Enumerable.Repeat("&code", 20_000)) + new string('\\', 100_000);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        Assert.Equal(line, Shown(line));
+        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(5));
+    }
 }
