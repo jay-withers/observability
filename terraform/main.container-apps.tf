@@ -24,6 +24,12 @@ resource "azurerm_container_app" "this" {
     value = random_password.mcp_token.result
   }
 
+  # `make deploy` maps it to SESSION_KEY.
+  secret {
+    name  = local.session_key_secret
+    value = random_password.session_key.result
+  }
+
   ingress {
     external_enabled = true
     target_port      = local.target_port

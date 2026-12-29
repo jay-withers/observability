@@ -68,11 +68,11 @@ repos:
       # Here because `pre-commit / Pre-commit` is already required.
       - id: script-tests
         name: Test the check scripts
-        description: Runs tests/run.sh, which exercises scripts/check-*.sh and post-ops-events.sh against stubs.
+        description: Runs tests/run.sh, which exercises the scripts and `make deploy` against stubs.
         entry: tests/run.sh
         language: script
         pass_filenames: false
-        files: ^(scripts|tests)/
+        files: ^(scripts/|tests/|Makefile$)
 
       - id: check-tf-standards
         name: Check Terraform file layout standards

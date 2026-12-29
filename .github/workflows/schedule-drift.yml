@@ -36,6 +36,7 @@ jobs:
       contents: read
       issues: write # a clean plan closes a stale deploy-failed issue
     uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@d35a9bf19743a722fe716475c3eded689e502e41 # v1.51.2
+    secrets: inherit # TF_VAR_MICROSOFT_GUEST_OBJECT_IDS
     with:
       environment: dev
       drift: true

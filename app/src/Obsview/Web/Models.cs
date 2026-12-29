@@ -28,6 +28,9 @@ public sealed class LoginPage : PageModel
 
     public string CsrfToken { get; init; } = "";
 
+    /// <summary>Where "Sign in with Microsoft" goes; null hides it.</summary>
+    public string? MicrosoftUrl { get; init; }
+
     public override string Title => "Sign in · Observability";
 }
 

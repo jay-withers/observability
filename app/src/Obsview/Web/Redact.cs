@@ -7,7 +7,7 @@ namespace Obsview.Web;
 
 /// <summary>
 /// What /mcp sends of a log line: anyone can get text into one, so its first line only, without
-/// addresses, user agents, credentials or query strings. The pages show lines as they are.
+/// addresses, user agents, credentials or query strings. The pages show lines whole, but for query strings.
 /// </summary>
 public static partial class Redact
 {

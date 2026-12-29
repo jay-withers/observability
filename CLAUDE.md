@@ -48,7 +48,18 @@ and workspace resolved by name, never by remote state.
   (`make passcode`), never a Key Vault secret: a Terraform-managed vault
   secret needs data-plane access just to plan, which the pipeline identity
   lacks (the estate's documented trap). No Key Vault exists here at all.
-- **One shared passcode, no Entra SSO** (no app registration).
+- **Sign in with Microsoft, beside the shared passcode** (`Web/MicrosoftSignIn.cs`).
+  The user overturned "no Entra SSO" on 2026-12-28: Azure apps use Microsoft,
+  Google Cloud ones Google. The passcode stays as the fallback, so a missing or
+  bad Microsoft setting only hides the button.
+- **It is a port of appkit's Google flow, not ASP.NET's OpenIdConnect
+  handler**: that brings its own cookie scheme, several packages, a metadata
+  fetch and Data Protection keys that die with the replica mid-sign-in. This
+  gives out `Session`'s own cookie.
+- **People are allowed by object ID, never email, `preferred_username` or
+  `upn`**, which Microsoft documents as unsafe to authorise by.
+- **No client secret**: the app registration trusts the managed identity, whose
+  token is the client assertion.
 - **obsview, not Grafana.** The self-hosted Grafana's views were stat
   tiles and tables, slow to open and poor on a phone; obsview replaced it
   (2026-11-17). A move to Grafana Cloud was planned and never set up, so
@@ -73,7 +84,7 @@ and workspace resolved by name, never by remote state.
   scheduled workflow (`schedule-vulnerabilities`) reads it with a read-only
   GitHub App token and posts `Vulnerabilities_CL`. The app never holds a
   GitHub token, so it keeps one identity (`Log Analytics Reader`) and no
-  secret beyond its passcode and its `/mcp` token.
+  secret beyond its passcode, its `/mcp` token and its session key.
 - **Anyone who can post to the events rule can forge feed rows.** Every
   identity with `send_events` posts through the same data collection rule,
   so it could write `Vulnerabilities_CL` rows that look like the feed's, as
@@ -128,7 +139,18 @@ and workspace resolved by name, never by remote state.
   dropped on the next deploy. A new setting goes in the Makefile's `deploy`
   (values from Terraform outputs), and lands on the next deploy, not the
   next apply. It reads every output before touching the app, so a missing
-  one stops the deploy instead of writing an empty value.
+  one stops the deploy instead of writing an empty value; only
+  `microsoft_client_id` may be empty.
+- **Object IDs are never committed: this repo is public.** The owner's comes from
+  the `dev` environment's `TF_VAR_ADMINISTRATOR_OBJECT_ID` secret, the guests'
+  from its `TF_VAR_MICROSOFT_GUEST_OBJECT_IDS` secret, which
+  `terraform-deploy.yml` reads only from callers with `secrets: inherit`. Never
+  make that one a variable: they show in public Actions logs. Their output is
+  sensitive, and `make deploy` silences az, which would print the env. A local
+  apply without the guests' list exported empties it.
+- **A cd-publish started by hand doesn't wait for cd-terraform.** Run too soon
+  after a change to who may sign in, it deploys the old list, and someone removed
+  stays signed in.
 - **A container app secret can't be removed while a revision's env
   references it.** Drop the env reference in `make deploy` and deploy it
   before the Terraform change that removes the secret (as Grafana's
@@ -147,7 +169,7 @@ and workspace resolved by name, never by remote state.
   `app/src/Obsview/Costs.cs`.
 - **The check scripts are tested in pre-commit, not a workflow.**
   `tests/run.sh` (`make test`) runs each `tests/*.test.sh` against stub `az`,
-  `curl`, `openssl`, `sleep`, `gh` and `git` written onto PATH, and the `script-tests` hook
+  `curl`, `openssl`, `sleep`, `gh`, `git` and `terraform` (for `make deploy`) written onto PATH, and the `script-tests` hook
   runs it, so `pre-commit / Pre-commit` fails a PR that breaks a check. A
   change to a check's jq or its retry, status or session rules needs a test
   there. The KQL itself is not exercised; check it against the workspace.
@@ -331,7 +353,18 @@ and workspace resolved by name, never by remote state.
   workload at `Errors.PerWorkload` lines (a literal in the KQL too) and
   returns its true total, so one crash loop can't crowd out other apps. App crashes come from the failed
   runs query, which reads apps as well as jobs. Neither KQL is exercised by
-  the tests; check it against the workspace.
+  the tests; check it against the workspace. Query strings are dropped as the
+  lines are read (`Errors.Parse`), and a sign-in's code, state and secrets are
+  masked in any other shape: a callback's carries the code. Ordinary ones
+  ("status code=500") are kept, and the tests pin both. For
+  the same reason `Program.cs` silences ASP.NET's request lines.
+- **The Microsoft button links to `PUBLIC_URL`, not a relative path**: the app
+  also answers on its azurecontainerapps.io address, where the flow's cookie
+  would never reach the callback.
+- **A Microsoft session is signed with `SESSION_KEY` and the passcode's key**,
+  so rotating either ends it, and one key can't forge it. The object ID is in the
+  signature, not the cookie, and is checked against the list on every request.
+  Never set `COOKIE_SECRET` for it: that would sign everyone out.
 - **CSRF is `Csrf` in `Web/Security.cs`, a port of appkit's `csrf.py`**
   (v0.8.0): the same `Sec-Fetch-Site`/`Origin` check, `__Host-csrf` cookie
   and `csrf_token` field. appkit is Python, so it can no longer be copied;
@@ -350,8 +383,9 @@ and workspace resolved by name, never by remote state.
   a choice about the page, not a secret, since `/healthz` reports the tag to
   anyone.
 - **No Key Vault**: the passcode is the container app secret `passcode`,
-  mapped to `APP_PASSCODE` by `make deploy`, and the `/mcp` token the secret
-  `mcp-token`, mapped to `MCP_TOKEN`. Blank `MCP_TOKEN` means `/mcp` is a 404.
+  mapped to `APP_PASSCODE` by `make deploy`, the `/mcp` token the secret
+  `mcp-token`, mapped to `MCP_TOKEN`, and the session key the secret
+  `session-key`, mapped to `SESSION_KEY`. Blank `MCP_TOKEN` means `/mcp` is a 404.
 - **`/mcp` is the dashboards as MCP tools** (`Web/EstateTools.cs`, README
   "Asking Claude about the estate"). The pages and the tools build from the
   same `Queries` specs and `Estate` builders, so they share the cache and

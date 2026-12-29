@@ -9,6 +9,8 @@ locals {
   container_cpu    = 0.25
   container_memory = "0.5Gi"
 
+  session_key_secret = "session-key"
+
   # The smoke test uses the default URL, so a deploy never depends on the certificate being bound.
   default_url = "https://${local.names.container_app}.${data.azurerm_container_app_environment.platform.default_domain}"
   public_url  = var.custom_domain_name != "" ? "https://${var.custom_domain_name}" : local.default_url

@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
+using Azure.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Memory;
@@ -19,6 +20,11 @@ var appConfig = new ConfigurationBuilder()
 builder.Services.AddSingleton(_ => Settings.From(appConfig));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<Session>();
+builder.Services.AddSingleton<MicrosoftSignIn>();
+builder.Services.AddSingleton(services => new EntraClient(
+    () => new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(services.GetRequiredService<Settings>().AzureClientId)),
+    new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) },
+    services.GetRequiredService<ILogger<EntraClient>>()));
 builder.Services.AddSingleton<Queries>();
 builder.Services.AddSingleton<Estate>();
 builder.Services.AddSingleton<ILogsSource>(services => services.GetRequiredService<Settings>() is var s && s.UseDemo
@@ -39,6 +45,8 @@ builder.Services.AddMcpServer(o =>
 // Nothing is protected across restarts, so the key ring needn't outlive the process.
 builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
 builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
+// Its request lines carry the query string, and a sign-in callback's holds Microsoft's code.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 // "–" and "›" are display text; escaping them only makes the HTML harder to read.
 builder.Services.Configure<WebEncoderOptions>(o => o.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 
@@ -53,6 +61,12 @@ if (settings.RequirePasscode && settings.Passcode.Length == 0)
 {
     // Fails closed anyway (no passcode matches an empty one), but say so.
     Log.NoPasscode(startup);
+}
+
+_ = MicrosoftConfig.From(settings, out var microsoftProblem);
+if (microsoftProblem is not null)
+{
+    Log.NoMicrosoft(startup, microsoftProblem);
 }
 
 // Forwarded headers trusted from any address: only the Container Apps ingress can reach the replica.
@@ -131,6 +145,9 @@ internal static partial class Log
 {
     [LoggerMessage(Level = LogLevel.Error, Message = "APP_PASSCODE is not set: nobody can sign in")]
     public static partial void NoPasscode(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Microsoft sign-in is off: {Setting} is missing or malformed")]
+    public static partial void NoMicrosoft(ILogger logger, string setting);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "no {Vendor} directory: charts will not draw (make app-vendor)")]
     public static partial void NoVendor(ILogger logger, string vendor);

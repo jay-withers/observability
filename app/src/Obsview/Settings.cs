@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Obsview;
 
-/// <summary>Every name is the one <c>make deploy</c> sets. Anything here but the passcode and the MCP token is safe in a log line.</summary>
+/// <summary>Every name is the one <c>make deploy</c> sets. The passcode, the keys, the MCP token and the object IDs must never reach a log line.</summary>
 public sealed record Settings
 {
     /// <summary>Goes into KQL, so it is held to a plain slug rather than escaped at every use.</summary>
@@ -37,6 +37,20 @@ public sealed record Settings
     /// <summary>The bearer token /mcp takes. Empty means /mcp is off.</summary>
     public string McpToken { get; init; } = "";
 
+    /// <summary>Empty means no Microsoft sign-in. <see cref="Web.MicrosoftConfig"/> checks this and the rest, so a bad one can't stop the app.</summary>
+    public string MicrosoftClientId { get; init; } = "";
+
+    public string MicrosoftTenantId { get; init; } = "";
+
+    /// <summary>Who may sign in with Microsoft: Entra object IDs, comma-separated.</summary>
+    public string MicrosoftAllowedObjectIds { get; init; } = "";
+
+    /// <summary>Where people open the app, which Microsoft sends them back to.</summary>
+    public string PublicUrl { get; init; } = "";
+
+    /// <summary>Random, and helps sign Microsoft sessions. Not <see cref="CookieSecret"/>, which would sign everyone out.</summary>
+    public string SessionKey { get; init; } = "";
+
     public bool UseDemo => Demo || string.IsNullOrEmpty(WorkspaceId);
 
     /// <summary>A malformed value fails at start-up rather than reading as a default.</summary>
@@ -64,6 +78,11 @@ public sealed record Settings
             CookieMaxAgeSeconds = (int)Number(config, "COOKIE_MAX_AGE_SECONDS", defaults.CookieMaxAgeSeconds),
             Passcode = Text(config, "APP_PASSCODE", ""),
             McpToken = Text(config, "MCP_TOKEN", ""),
+            MicrosoftClientId = Text(config, "MICROSOFT_CLIENT_ID", ""),
+            MicrosoftTenantId = Text(config, "MICROSOFT_TENANT_ID", ""),
+            MicrosoftAllowedObjectIds = Text(config, "MICROSOFT_ALLOWED_OBJECT_IDS", ""),
+            PublicUrl = Text(config, "PUBLIC_URL", ""),
+            SessionKey = Text(config, "SESSION_KEY", ""),
         };
     }
 

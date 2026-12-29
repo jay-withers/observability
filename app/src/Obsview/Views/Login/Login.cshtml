@@ -1,11 +1,18 @@
 @model LoginPage
-<form method="post" action="/login" class="card login">
+<div class="card login">
   @if (Model.Error.Length > 0)
   {
   <p class="error" role="alert">@Model.Error</p>
   }
-  <input type="hidden" name="csrf_token" value="@Model.CsrfToken">
-  <label for="passcode">Passcode</label>
-  <input type="password" id="passcode" name="passcode" autocomplete="current-password" autofocus>
-  <button type="submit">Sign in</button>
-</form>
+  @if (Model.MicrosoftUrl is { } url)
+  {
+  <a class="button" href="@url">Sign in with Microsoft</a>
+  <p class="or">or use the passcode</p>
+  }
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="@Model.CsrfToken">
+    <label for="passcode">Passcode</label>
+    <input type="password" id="passcode" name="passcode" autocomplete="current-password" autofocus="@(Model.MicrosoftUrl is null || Context.Request.Method == "POST")">
+    <button type="submit" class="@(Model.MicrosoftUrl is null ? null : "second")">Sign in</button>
+  </form>
+</div>

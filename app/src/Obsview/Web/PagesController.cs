@@ -38,7 +38,7 @@ public sealed class SeeOther(string location) : IActionResult
     }
 }
 
-public sealed class LoginController(Settings settings, Session session) : Controller
+public sealed class LoginController(Settings settings, Session session, MicrosoftSignIn microsoft) : Controller
 {
     [HttpGet("/login")]
     public IActionResult Form() => View("Login", Page(""));
@@ -58,18 +58,25 @@ public sealed class LoginController(Settings settings, Session session) : Contro
 
         if (!session.CheckPasscode(passcode ?? ""))
         {
-            return Refuse("That is not it.", StatusCodes.Status401Unauthorized);
+            return Refuse("That passcode isn't right.", StatusCodes.Status401Unauthorized);
         }
 
-        Response.Cookies.Append(Session.CookieName, session.Issue(), new CookieOptions
-        {
-            MaxAge = TimeSpan.FromSeconds(settings.CookieMaxAgeSeconds),
-            HttpOnly = true,
-            SameSite = SameSiteMode.Lax,
-            Secure = true,
-        });
+        session.SetCookie(Response, session.Issue());
         return new SeeOther("/");
     }
+
+    [HttpGet(MicrosoftSignIn.StartPath)]
+    public IActionResult MicrosoftStart() => new SeeOther(microsoft.Start(Response) ?? "/login");
+
+    [HttpGet(MicrosoftSignIn.CallbackPath)]
+    public async Task<IActionResult> MicrosoftCallback() => await microsoft.FinishAsync(HttpContext).ConfigureAwait(false) switch
+    {
+        null => new SeeOther("/"),
+        Refusal.Cancelled => Refuse("Signing in with Microsoft was cancelled.", StatusCodes.Status403Forbidden),
+        Refusal.Expired => Refuse("That sign-in expired. Try again.", StatusCodes.Status403Forbidden),
+        Refusal.NotAllowed => Refuse("That Microsoft account isn't allowed here.", StatusCodes.Status403Forbidden),
+        _ => Refuse("Signing in with Microsoft didn't work. Try again, or use the passcode.", StatusCodes.Status403Forbidden),
+    };
 
     private ViewResult Refuse(string error, int status)
     {
@@ -83,6 +90,7 @@ public sealed class LoginController(Settings settings, Session session) : Contro
         Page = "login",
         Error = error,
         CsrfToken = Csrf.Token(HttpContext),
+        MicrosoftUrl = microsoft.StartUrl,
         Environment = settings.Environment,
     };
 }

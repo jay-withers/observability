@@ -178,8 +178,12 @@ ol.recent a:hover .what { text-decoration: underline; }
 /* --- login ---------------------------------------------------------------- */
 .login { max-width: 360px; margin: 18vh auto 0; }
 .login label { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
-.login input { width: 100%; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid var(--axis); background: var(--page); color: var(--ink); }
-.login button { width: 100%; margin-top: 10px; padding: 12px; font-size: 16px; font-weight: 600; border: 0; border-radius: 10px; background: var(--ink); color: var(--page); cursor: pointer; }
+.login input { width: 100%; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid var(--ink-2); background: var(--page); color: var(--ink); }
+.login button, .login .button { display: block; width: 100%; padding: 12px; font: inherit; font-size: 16px; font-weight: 600; text-align: center; text-decoration: none; border: 1px solid var(--ink); border-radius: 10px; background: var(--ink); color: var(--page); cursor: pointer; }
+.login button { margin-top: 10px; }
+.login button.second { background: none; color: var(--ink); }
+.login button:focus-visible, .login .button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.login .or { margin: 14px 0; font-size: 13px; color: var(--ink-2); text-align: center; }
 .login .error { color: var(--bad-text); font-size: 14px; margin: 0 0 8px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

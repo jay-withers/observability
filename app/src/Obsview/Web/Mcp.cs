@@ -4,7 +4,7 @@ using System.Text;
 namespace Obsview.Web;
 
 /// <summary>
-/// /mcp's own door: a bearer token, never the passcode cookie, and POST only. With no token set
+/// /mcp's own door: a bearer token, never a session cookie, and POST only. With no token set
 /// there is no such page.
 /// </summary>
 public static class McpGate
