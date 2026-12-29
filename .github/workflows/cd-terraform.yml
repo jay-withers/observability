@@ -41,7 +41,7 @@ jobs:
       id-token: write
       contents: read
       issues: write # the terraform-pending and deploy-failed issues
-    uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@1331fa9396a9b46f2eee7ff684b1d6995c6e37ba # v1.51.0
+    uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@d35a9bf19743a722fe716475c3eded689e502e41 # v1.51.2
     secrets: inherit # TF_VAR_MICROSOFT_GUEST_OBJECT_IDS
     with:
       environment: dev

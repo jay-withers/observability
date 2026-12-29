@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    uses: jay-withers/workflows/.github/workflows/dotnet.yml@1331fa9396a9b46f2eee7ff684b1d6995c6e37ba # v1.51.0
+    uses: jay-withers/workflows/.github/workflows/dotnet.yml@d35a9bf19743a722fe716475c3eded689e502e41 # v1.51.2
     with:
       working-directory: app
       # Both the total and the PR's changed lines must meet the floor.
