@@ -196,11 +196,20 @@ github-repos sets.
    cd-publish with the live release's tag: started sooner, it deploys the old
    list.
 
-**To remove someone**, take their ID out of the saved list (`[]` when nobody is
-left) and repeat steps 4 and 5. Their session ends when cd-publish has finished, not
-before, so check that it succeeded. Then remove them from **Users
-and groups**. If they know the passcode, change that too, which signs everyone
-out: `make init`, then
+**To remove someone**, take their ID out of the saved list and repeat steps 4
+and 5. When nobody is left, delete the secret in step 4 instead of setting `[]`,
+which GitHub would then mask wherever it appears in the logs:
+
+```bash
+gh secret delete TF_VAR_MICROSOFT_GUEST_OBJECT_IDS --env dev --repo jay-withers/observability
+```
+
+Their session ends when cd-publish has finished, not before, so check that it
+succeeded. Then remove them from **Users and groups**.
+
+**To change the passcode**, as you should if someone you removed knows it, export
+the [two variables a local apply needs](#the-custom-domain) first, or it empties
+the guest list. This signs everyone out: `make init`, then
 `terraform -chdir=terraform apply -var-file=environments/dev.tfvars -replace=random_password.passcode`,
 and restart obsview's active revision.
 
@@ -314,8 +323,8 @@ are sent only when they are GitHub's. Never sent: the passcode, this token or
 anything else from the app's settings. Error lines and failed-run samples are
 sent as their first line only, with addresses, user agents, `Authorization`
 and cookie values, and query strings masked, as anyone can get text into a
-log; the pages show them whole but for query strings, as a sign-in callback's
-carries Microsoft's code. What else a tool returns goes to Claude,
+log; the pages show them whole but for query strings and a sign-in's code, state
+and secrets. What else a tool returns goes to Claude,
 finding summaries included.
 
 To set it up:
@@ -336,7 +345,9 @@ The token opens `/mcp` only, never the pages, and neither the passcode nor
 Microsoft sign-in opens `/mcp`. Without the right token it answers 401, and to anything but POST
 405: no stream is kept open, so the app still scales to zero.
 
-To change the token, `make init`, then
+To change the token, export the
+[two variables a local apply needs](#the-custom-domain) first, or it empties the
+Microsoft guest list. Then `make init`, and
 `terraform -chdir=terraform apply -var-file=environments/dev.tfvars -replace=random_password.mcp_token` (a local
 apply, like the custom domain's), restart obsview's active revision (a secret
 change makes no new revision, and a running replica keeps the old value), then

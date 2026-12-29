@@ -354,7 +354,9 @@ and workspace resolved by name, never by remote state.
   returns its true total, so one crash loop can't crowd out other apps. App crashes come from the failed
   runs query, which reads apps as well as jobs. Neither KQL is exercised by
   the tests; check it against the workspace. Query strings are dropped as the
-  lines are read (`Errors.Parse`): a sign-in callback's carries the code. For
+  lines are read (`Errors.Parse`), and a sign-in's code, state and secrets are
+  masked in any other shape: a callback's carries the code. Ordinary ones
+  ("status code=500") are kept, and the tests pin both. For
   the same reason `Program.cs` silences ASP.NET's request lines.
 - **The Microsoft button links to `PUBLIC_URL`, not a relative path**: the app
   also answers on its azurecontainerapps.io address, where the flow's cookie
