@@ -171,7 +171,7 @@ To set it up, once, after the Terraform that adds the session key is live:
 5. Open <https://observability.jaywithers.uk/login>, choose **Sign in with
    Microsoft**, and check you land on the home page.
 
-You are always on the list, from the `TF_VAR_ADMINISTRATOR_OBJECT_ID` variable
+You are always on the list, from the `TF_VAR_ADMINISTRATOR_OBJECT_ID` secret
 github-repos sets.
 
 **To add someone else**, whether or not they have a Microsoft account:

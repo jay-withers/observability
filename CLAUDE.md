@@ -142,7 +142,7 @@ and workspace resolved by name, never by remote state.
   one stops the deploy instead of writing an empty value; only
   `microsoft_client_id` may be empty.
 - **Object IDs are never committed: this repo is public.** The owner's comes from
-  the `dev` environment's `TF_VAR_ADMINISTRATOR_OBJECT_ID` variable, the guests'
+  the `dev` environment's `TF_VAR_ADMINISTRATOR_OBJECT_ID` secret, the guests'
   from its `TF_VAR_MICROSOFT_GUEST_OBJECT_IDS` secret, which
   `terraform-deploy.yml` reads only from callers with `secrets: inherit`. Never
   make that one a variable: they show in public Actions logs. Their output is
