@@ -267,7 +267,7 @@ public sealed class McpToolsTests
         using var client = Mcp.Client(app);
         var all = await Mcp.Tool(client, "costs");
         Assert.Equal(7.0, all.GetProperty("total").GetDouble());
-        Assert.Equal(150.0, all.GetProperty("budget").GetDouble());
+        Assert.Equal(10.0, all.GetProperty("budget").GetDouble());
         Assert.Equal("USD", all.GetProperty("currency").GetString());
 
         var career = await Mcp.Tool(client, "costs", Args(("scope", "career")));

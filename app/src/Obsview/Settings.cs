@@ -16,8 +16,8 @@ public sealed record Settings
 
     public bool Demo { get; init; }
 
-    /// <summary>The Visual Studio subscription's credit.</summary>
-    public double Budget { get; init; } = 150.0;
+    /// <summary>Monthly, in the billing currency. Kept equal to azure-landingzone's monthly_budget.</summary>
+    public double Budget { get; init; } = 10.0;
 
     /// <summary>The tables are written daily and on deploy, so five minutes stale costs nothing.</summary>
     public int CacheTtlSeconds { get; init; } = 300;
