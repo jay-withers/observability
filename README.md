@@ -15,10 +15,9 @@ Five dashboards so far:
   Container Apps job, failed job runs, nightly Terraform drift per root and
   certificate expiry per custom domain.
 - **Costs**, from `Costs_CL`: month to date and a month-end forecast against
-  the $150 budget, daily spend by area, month to date by resource group and by
+  the monthly budget, daily spend by area, month to date by resource group and by
   service, and the nightly session-resource check. Figures are before any
-  credit, so on the Visual Studio subscription they are what pay-as-you-go
-  would charge.
+  credit.
 - **Security**, from `Vulnerabilities_CL` and security-testing's scan logs:
   every repository's open code scanning (Trivy, CodeQL) and Dependabot
   alerts, the checkov checks it skips, and each app's latest ZAP scan. See
@@ -42,7 +41,7 @@ steps:
 2. **Jobs and ops** and **Costs**. Jobs and ops: a problems-now summary,
    counts per kind, a 30-day status grid per kind of check (worst status per
    day), certificate expiry as gauges, and failed job runs. Costs: month to
-   date against forecast and the $150 budget as one bullet bar, daily spend
+   date against forecast and the monthly budget as one bullet bar, daily spend
    stacked by area, a treemap of the month (area, resource group, service),
    the top resource groups and services, and the session resources.
 3. **The cutover**: the container app runs obsview

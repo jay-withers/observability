@@ -19,7 +19,7 @@ public class SettingsTests
         Assert.Equal("dev", settings.Environment);
         Assert.True(settings.RequirePasscode);
         Assert.True(settings.UseDemo);
-        Assert.Equal(150.0, settings.Budget);
+        Assert.Equal(10.0, settings.Budget);
         Assert.Equal(300, settings.CacheTtlSeconds);
         Assert.Equal("", settings.Passcode);
         Assert.Equal("", settings.McpToken);

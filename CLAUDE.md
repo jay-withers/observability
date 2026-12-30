@@ -240,7 +240,8 @@ and workspace resolved by name, never by remote state.
 - **The Costs forecast divides by days with data, not days elapsed**, as
   Grafana's did: the feed lags a day or two. The daily chart ends at the
   last day with data for the same reason. The budget is `BUDGET`
-  (default 150).
+  (default 10, in the billing currency), kept equal to azure-landingzone's
+  `monthly_budget`, which sends the alerts.
 - **A day's costs are its latest run's rows, summed** (`Costs.Kql`), not
   `arg_max` per key: each run re-posts seven days, a key that fell to zero
   has no new row to replace its old one, and the rows from before
