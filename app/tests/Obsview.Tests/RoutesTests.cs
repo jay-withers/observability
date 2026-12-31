@@ -186,7 +186,7 @@ public partial class RoutesTests
         var now = DateTimeOffset.UtcNow;
         var ops = new (string Kind, string Name, string Status)[]
         {
-            ("heartbeat", "caj-gymlog-dev-backup", "overdue"), // health's
+            ("heartbeat", "caj-health-dev-backup", "overdue"), // health's
             ("drift", "career/terraform", "drifted"), // career'
             ("drift", "azure-landingzone/hub", "drifted"), // the platform's
             ("session", "vm", "ok"),
@@ -194,11 +194,12 @@ public partial class RoutesTests
             ("vuln-feed", "Vulnerabilities_CL", "ok"),
             ("delivery-feed", "Delivery_CL", "ok"),
         }.Select(e => R.Of(("TimeGenerated", now), ("Kind", e.Kind), ("Name", e.Name), ("Status", e.Status), ("Detail", ""))).ToList();
-        // The last is a repo no longer listed: on no app's tile, so not in the sum.
-        var deploys = new[] { "health", "career", "retired-app" }.Select(r => R.Of(("TimeGenerated", now), ("Repo", r), ("Outcome", "success"))).ToList();
+        // The last two are health on another cloud and a repo no longer listed: on no app's tile, so not in the sum.
+        var deploys = new[] { ("health", "health-standby"), ("career", "career"), ("health", "health"), ("retired-app", "") }
+            .Select(d => R.Of(("TimeGenerated", now), ("Repo", d.Item1), ("App", d.Item2), ("Outcome", "success"))).ToList();
         List<Row> errors =
         [
-            R.Of(("Workload", "ca-gymlog-dev"), ("Total", 4L), ("TimeGenerated", now), ("Log_s", "ERROR x")),
+            R.Of(("Workload", "ca-health-dev"), ("Total", 4L), ("TimeGenerated", now), ("Log_s", "ERROR x")),
             R.Of(("Workload", "ca-platform-thing"), ("Total", 3L), ("TimeGenerated", now), ("Log_s", "ERROR y")),
         ];
         var source = new FakeSource

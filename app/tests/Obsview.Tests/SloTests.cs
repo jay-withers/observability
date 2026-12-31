@@ -112,10 +112,10 @@ public partial class SloTests
     {
         var runs = Slo.ParseJobs(
         [
-            R.Of(("Job", "caj-gymlog-dev-backup"), ("Started", Now), ("Completed", 1L), ("Failed", 0L)),
-            R.Of(("Job", "caj-gymlog-dev-backup"), ("Started", Now), ("Completed", 1L), ("Failed", 1L)),
-            R.Of(("Job", "caj-gymlog-dev-backup"), ("Started", Now), ("Completed", 0L), ("Failed", 0L)),
-            R.Of(("Job", "caj-gymlog-dev-backup"), ("Started", null), ("Completed", 1L), ("Failed", 0L)),
+            R.Of(("Job", "caj-health-dev-backup"), ("Started", Now), ("Completed", 1L), ("Failed", 0L)),
+            R.Of(("Job", "caj-health-dev-backup"), ("Started", Now), ("Completed", 1L), ("Failed", 1L)),
+            R.Of(("Job", "caj-health-dev-backup"), ("Started", Now), ("Completed", 0L), ("Failed", 0L)),
+            R.Of(("Job", "caj-health-dev-backup"), ("Started", null), ("Completed", 1L), ("Failed", 0L)),
         ]);
         Assert.Equal([true, false], runs.Select(r => r.Ok));
     }
@@ -125,8 +125,8 @@ public partial class SloTests
     {
         var hours = Slo.ParseHttp(
         [
-            R.Of(("Hour", Now), ("Workload", "ca-gymlog-dev"), ("Total", 10L), ("Errors", 1L), ("Timed", 8L), ("Fast", 6L)),
-            R.Of(("Hour", "junk"), ("Workload", "ca-gymlog-dev"), ("Total", 10L)),
+            R.Of(("Hour", Now), ("Workload", "ca-health-dev"), ("Total", 10L), ("Errors", 1L), ("Timed", 8L), ("Fast", 6L)),
+            R.Of(("Hour", "junk"), ("Workload", "ca-health-dev"), ("Total", 10L)),
         ]);
         Assert.Single(hours);
         Assert.Equal([new Point(Now, 9, 10)], Slo.AvailabilityPoints(hours));
@@ -151,8 +151,8 @@ public partial class SloTests
     {
         var gym = Apps.Find("health")!;
         var scanner = Apps.Find("security-testing")!;
-        HttpHour[] hours = [new(Now, "ca-gymlog-dev", 100, 0, 100, 100), new(Now, "ca-finances-dev", 100, 100, 100, 0)];
-        JobRun[] runs = [new(Now, "caj-gymlog-dev-backup", false)];
+        HttpHour[] hours = [new(Now, "ca-health-dev", 100, 0, 100, 100), new(Now, "ca-finances-dev", 100, 100, 100, 0)];
+        JobRun[] runs = [new(Now, "caj-health-dev-backup", false)];
         var report = Apps.SloReportFor(gym, hours, runs, [], Now);
         var byKey = report.Slis.ToDictionary(s => s.Objective.Key);
         Assert.Equal("ok", byKey["availability"].Status);

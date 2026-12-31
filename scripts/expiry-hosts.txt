@@ -1,8 +1,10 @@
 # Hostnames whose TLS certificate scripts/check-expiry.sh checks every night.
-# One per line; `#` starts a comment. Add a host when a custom domain is bound.
+# One per line; `#` starts a comment. "host at server" asks that server instead. Add a host when a custom domain is bound.
 career.jaywithers.uk
 marketagent.jaywithers.uk
 observability.jaywithers.uk
 # On Google Cloud Run, which renews them.
 finances.jaywithers.uk
+# Cloudflare's certificate, then Google's own behind it, which is needed if the proxy is turned off.
 health.jaywithers.uk
+health.jaywithers.uk at ghs.googlehosted.com

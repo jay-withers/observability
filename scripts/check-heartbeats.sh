@@ -30,7 +30,8 @@ weekly="$(jq -c '[.[] | select(test("^caj-sectest-.+-zap$"))]' <<<"$live")"
 manual="$(jq -c '[.[] | select(test("^caj-sectest-.+-zapfull$"))]' <<<"$live")"
 
 owner="${GITHUB_REPOSITORY_OWNER:-jay-withers}"
-# A repo tagged `gcp` or `aws` posts no drift rows any more, so it counts as gone.
+# A repo tagged `gcp` or `aws` posts no drift rows any more, so it counts as gone. health's Azure
+# standby still does, so the query keeps that root by name.
 # A GitHub outage shouldn't cost the job heartbeats: without the list, no drift root reads `removed`.
 repos_known=true
 if ! repos="$(gh repo list "$owner" --no-archived --limit 1000 --json name,repositoryTopics |
@@ -97,6 +98,7 @@ let checks = OpsEvents_CL
   | where Kind in ("drift", "cost-feed", "vuln-feed", "delivery-feed", "expiry", "session")
   | extend Check = iff(Kind == "drift", strcat("drift ", Name), Kind),
       removed = repos_known and Kind == "drift" and tostring(split(Name, "/")[0]) !in~ (repos)
+        and Name !in~ ("health/terraform/standby")
   | summarize lastrow = max(TimeGenerated) by Check, removed
   | project Name = strcat("check: ", Check),
       Status = case(removed, "removed", now() - lastrow > 36h, "overdue", "ok"),

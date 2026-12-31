@@ -29,7 +29,7 @@ public class CostsTests
         var view = Build(
             Row("2026-10-31", "rg-platform-dev", "Log Analytics", 99.0),
             Row("2026-11-01", "rg-platform-dev", "Log Analytics", 2.0),
-            Row("2026-11-16", "rg-gymlog-dev", "Storage", 1.0));
+            Row("2026-11-16", "rg-health-dev", "Storage", 1.0));
         Assert.Equal(3.0, view.MonthToDate, 9);
         Assert.Equal(2.0, view.BudgetUsed, 9);
         Assert.Equal("November", view.MonthLabel);
@@ -57,7 +57,7 @@ public class CostsTests
     public void Areas_are_fixed_by_resource_group_case_insensitively()
     {
         Assert.Equal("platform", Costs.AreaOf("rg-platform-dev"));
-        Assert.Equal("apps", Costs.AreaOf("RG-GYMLOG-DEV"));
+        Assert.Equal("apps", Costs.AreaOf("RG-HEALTH-DEV"));
         Assert.Equal(Costs.Other, Costs.AreaOf("rg-something-new"));
     }
 
@@ -67,7 +67,7 @@ public class CostsTests
         var spend = Build(
             7,
             Row("2026-11-17", "rg-platform-dev", "a", 1.0),
-            Row("2026-11-17", "rg-gymlog-dev", "b", 0.5),
+            Row("2026-11-17", "rg-health-dev", "b", 0.5),
             Row("2026-11-17", "rg-hub-dev", "c", 0.25),
             Row("2026-11-01", "rg-platform-dev", "a", 9.0)).Charts.Spend; // outside a 7-day range
         Assert.Equal(7, spend.Dates.Count);
@@ -99,13 +99,13 @@ public class CostsTests
     [Fact]
     public void A_slice_stacks_its_own_services_and_names_no_other_area()
     {
-        var view = Slice(7, Row("2026-11-17", "rg-gymlog-dev", "Container Apps", 1.0), Row("2026-11-17", "rg-gymlog-dev", "Storage", 0.25));
+        var view = Slice(7, Row("2026-11-17", "rg-health-dev", "Container Apps", 1.0), Row("2026-11-17", "rg-health-dev", "Storage", 0.25));
         Assert.Equal(["Container Apps", "Storage"], view.Charts.SeriesKeys);
         Assert.Equal(1.0, view.Charts.Spend.Series["Container Apps"][^1]);
         Assert.Equal(["Container Apps", "Storage"], view.Charts.Spend.Series.Keys.Order());
         // The treemap starts at the slice's resource groups, not the estate's areas.
         Assert.Equal(
-            """[{"name":"rg-gymlog-dev","children":[{"name":"(not broken down)","children":[{"name":"Container Apps","value":1},{"name":"Storage","value":0.25}]}]}]""",
+            """[{"name":"rg-health-dev","children":[{"name":"(not broken down)","children":[{"name":"Container Apps","value":1},{"name":"Storage","value":0.25}]}]}]""",
             Json(view.Charts.Treemap));
         Assert.All(view.Groups, b => Assert.Equal(0, b.Colour));
     }
@@ -125,10 +125,10 @@ public class CostsTests
     [Fact]
     public void Treemap_is_area_then_group_then_service_in_area_order()
     {
-        var tree = Build(Row("2026-11-10", "rg-gymlog-dev", "Storage", 1.0), Row("2026-11-10", "rg-platform-dev", "Log Analytics", 2.0)).Charts.Treemap;
+        var tree = Build(Row("2026-11-10", "rg-health-dev", "Storage", 1.0), Row("2026-11-10", "rg-platform-dev", "Log Analytics", 2.0)).Charts.Treemap;
         Assert.Equal(["platform", "apps"], tree.Select(n => n.Name));
         Assert.Equal(
-            """{"name":"rg-gymlog-dev","children":[{"name":"(not broken down)","children":[{"name":"Storage","value":1}]}]}""",
+            """{"name":"rg-health-dev","children":[{"name":"(not broken down)","children":[{"name":"Storage","value":1}]}]}""",
             Json(tree[1].Children![0]));
     }
 
@@ -204,7 +204,7 @@ public class CostsTests
         Row[] rows =
         [
             Row("2026-11-15", "rg-platform-dev", "Log Analytics", 1.0),
-            Row("2026-11-10", "rg-gymlog-dev", "Storage", 5.0), // outside 3 days
+            Row("2026-11-10", "rg-health-dev", "Storage", 5.0), // outside 3 days
             Row("2026-10-30", "rg-aks-dev", "AKS", 7.0), // last month, inside 30 days
         ];
         var shortRange = Build(3, rows);
@@ -229,7 +229,7 @@ public class CostsTests
     [Fact]
     public void An_explicit_end_is_kept_for_a_quiet_app()
     {
-        var view = Costs.Build(Costs.Parse([Row("2026-11-10", "rg-gymlog-dev", "Storage", 1.0)]), 3, Now, 150.0, R.Day("2026-11-16"));
+        var view = Costs.Build(Costs.Parse([Row("2026-11-10", "rg-health-dev", "Storage", 1.0)]), 3, Now, 150.0, R.Day("2026-11-16"));
         Assert.Equal(R.Day("2026-11-16"), view.RangeEnd);
         Assert.Equal(0, view.Total);
     }
@@ -266,9 +266,9 @@ public class CostsTests
     {
         var rows = Costs.Parse(
         [
-            Row("2026-11-15", "rg-gymlog-dev", "a", 2.0),
-            Row("2026-11-10", "rg-gymlog-dev", "a", 3.0),
-            Row("2026-11-15", "rg-gymlog-dev", "a", 9.0, "GBP"),
+            Row("2026-11-15", "rg-health-dev", "a", 2.0),
+            Row("2026-11-10", "rg-health-dev", "a", 3.0),
+            Row("2026-11-15", "rg-health-dev", "a", 9.0, "GBP"),
         ]);
         var end = R.Day("2026-11-15");
         Assert.Equal(2.0, Costs.Spend(rows, end, 3));
@@ -280,9 +280,9 @@ public class CostsTests
     {
         var view = Slice(
             2,
-            Row("2026-11-16", "rg-gymlog-dev", "Compute", 5.0),
-            Row("2026-11-16", "rg-gymlog-dev", "Storage", 2.0),
-            Row("2026-11-17", "rg-gymlog-dev", "Storage", -3.0));
+            Row("2026-11-16", "rg-health-dev", "Compute", 5.0),
+            Row("2026-11-16", "rg-health-dev", "Storage", 2.0),
+            Row("2026-11-17", "rg-health-dev", "Storage", -3.0));
         Assert.Contains("Storage", view.Charts.SeriesKeys);
         Assert.Equal(view.Total, view.Charts.Spend.Series.Values.Sum(v => v.Sum()), 9);
     }
@@ -291,19 +291,19 @@ public class CostsTests
     public void Resources_are_keyed_by_id_and_labelled_with_their_group()
     {
         var view = Build(
-            Row("2026-11-10", "rg-gymlog-dev", "Storage", 2.0, resource: "default"),
+            Row("2026-11-10", "rg-health-dev", "Storage", 2.0, resource: "default"),
             Row("2026-11-10", "rg-career-dev", "Storage", 1.0, resource: "default"),
             Row("2026-11-10", "rg-career-dev", "Key Vault", 0.5));
         Assert.Equal(
-            [("default · rg-gymlog-dev", 2.0), ("default · rg-career-dev", 1.0), ($"{Costs.Unattributed} · rg-career-dev", 0.5)],
+            [("default · rg-health-dev", 2.0), ("default · rg-career-dev", 1.0), ($"{Costs.Unattributed} · rg-career-dev", 0.5)],
             view.Resources.Select(b => (b.Label, b.Value)));
     }
 
     [Fact]
     public void The_treemap_has_a_resource_level() =>
         Assert.Equal(
-            """[{"name":"rg-gymlog-dev","children":[{"name":"stgymlog","children":[{"name":"Storage","value":1}]}]}]""",
-            Json(Slice(30, Row("2026-11-10", "rg-gymlog-dev", "Storage", 1.0, resource: "STGymlog")).Charts.Treemap));
+            """[{"name":"rg-health-dev","children":[{"name":"stgymlog","children":[{"name":"Storage","value":1}]}]}]""",
+            Json(Slice(30, Row("2026-11-10", "rg-health-dev", "Storage", 1.0, resource: "STGymlog")).Charts.Treemap));
 
     [Fact]
     public void Same_named_resources_of_different_types_stay_apart_in_the_treemap()

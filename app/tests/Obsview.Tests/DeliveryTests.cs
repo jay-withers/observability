@@ -103,10 +103,10 @@ public class DeliveryTests
     }
 
     [Fact]
-    public void Deploys_under_a_former_name_count()
+    public void Health_ships_on_release_whatever_its_standby_runs()
     {
-        var view = Build([Row("health", "feat", 10, "v0.9.0", 10)], Deployed("gym-log", 9, "v0.9.0"));
-        Assert.Equal(Now.AddDays(-9), view.Shipped!.Repos[0].Changes[0].Shipped);
+        var view = Build([Row("health", "feat", 5, "v0.9.0", 4)], Deployed("health", 9, "v0.8.0", app: "health-standby")).Shipped!;
+        Assert.Equal(Now.AddDays(-4), view.Repos.Single().Changes.Single().Shipped);
     }
 
     [Fact]

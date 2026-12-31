@@ -30,9 +30,8 @@ public sealed class Estate(Queries queries, Settings settings)
         if (allDeploys is not null)
         {
             var since = Deployments.RangeStart(span, now);
-            var slugs = Apps.All.Select(a => a.Slug).ToHashSet(StringComparer.Ordinal);
             // The apps' tiles' sum: a deploy of a repo no longer listed is on no tile.
-            deploys = [.. allDeploys.Where(d => d.When >= since && slugs.Contains(d.Repo))];
+            deploys = [.. allDeploys.Where(d => d.When >= since && Apps.All.Any(a => Apps.OwnsDeploy(a, d)))];
         }
 
         int? appProblems = null;

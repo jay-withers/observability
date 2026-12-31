@@ -380,14 +380,14 @@ public class VulnerabilitiesTests
     public void Scans_are_each_targets_latest_passive_one_worst_first()
     {
         var scans = Vulnerabilities.ParseScans(environment: "dev", rows: [
-            Scan("ca-gymlog-dev", 200, risks: """{"High":1}"""), // older
-            Scan("ca-gymlog-dev", 30, risks: """{"Medium":2,"Low":3}"""),
+            Scan("ca-health-dev", 200, risks: """{"High":1}"""), // older
+            Scan("ca-health-dev", 30, risks: """{"Medium":2,"Low":3}"""),
             Scan("ca-career-dev", 20, profile: "active", risks: """{"High":4}"""), // active: not shown
             Scan("ca-career-dev", 40),
             Scan("ca-someone-else", 40, risks: """{"Low":1}"""),
             Scan("ca-observability-dev", 40, risks: "{}"),
         ]);
-        Assert.Equal(["Health", "ca-someone-else", "Career", "Observability"], scans.Select(s => s.Title));
+        Assert.Equal(["Health standby", "ca-someone-else", "Career", "Observability"], scans.Select(s => s.Title));
         Assert.Equal(("Medium", 2, 3), (scans[0].Worst, scans[0].Count("Medium"), scans[0].Count("Low")));
         Assert.Equal(Now.AddHours(-30), scans[0].When);
         Assert.Equal("Informational", scans[2].Worst);
@@ -396,8 +396,8 @@ public class VulnerabilitiesTests
 
     [Theory]
     [InlineData("INFO: not json at all")]
-    [InlineData("{\"source\":\"sectest\",\"event\":\"scan_started\",\"target\":\"ca-gymlog-dev\"}")]
-    [InlineData("{\"source\":\"other\",\"event\":\"scan_finished\",\"target\":\"ca-gymlog-dev\",\"profile\":\"passive\"}")]
+    [InlineData("{\"source\":\"sectest\",\"event\":\"scan_started\",\"target\":\"ca-health-dev\"}")]
+    [InlineData("{\"source\":\"other\",\"event\":\"scan_finished\",\"target\":\"ca-health-dev\",\"profile\":\"passive\"}")]
     [InlineData("{\"source\":\"sectest\",\"event\":\"scan_finished\",\"profile\":\"passive\"}")]
     [InlineData("[1, 2]")]
     [InlineData("{\"source\":\"sectest\",")]
@@ -407,7 +407,7 @@ public class VulnerabilitiesTests
     [Fact]
     public void Malformed_risk_counts_are_skipped_not_fatal()
     {
-        var scan = Vulnerabilities.ParseScans(environment: "dev", rows: [Scan("ca-gymlog-dev", 1, risks: """{"High":"lots","Medium":1}""")]).Single();
+        var scan = Vulnerabilities.ParseScans(environment: "dev", rows: [Scan("ca-health-dev", 1, risks: """{"High":"lots","Medium":1}""")]).Single();
         Assert.Equal(0, scan.Count("High"));
         Assert.Equal("Medium", scan.Worst);
     }
@@ -415,20 +415,20 @@ public class VulnerabilitiesTests
     [Fact]
     public void A_scan_with_no_status_reads_unknown_not_blank()
     {
-        var line = """{"source":"sectest","event":"scan_finished","target":"ca-gymlog-dev","profile":"passive","risks":{}}""";
+        var line = """{"source":"sectest","event":"scan_finished","target":"ca-health-dev","profile":"passive","risks":{}}""";
         Assert.Equal("unknown", Vulnerabilities.ParseScans(environment: "dev", rows: [R.Of(("TimeGenerated", Now), ("Job", "caj-sectest-dev-zap"), ("Log_s", line))]).Single().Status);
     }
 
     /// <summary>Any app can print a line that looks like a scan result: only security-testing's ZAP jobs count.</summary>
     [Theory]
-    [InlineData("caj-gymlog-dev-garmin")]
+    [InlineData("caj-health-dev-garmin")]
     [InlineData("ca-career-dev")]
     [InlineData("")]
     [InlineData("caj-sectest-prod-zap")]
     public void A_scan_line_from_any_other_workload_is_ignored(string job)
     {
-        Assert.Empty(Vulnerabilities.ParseScans([Scan("ca-gymlog-dev", 1, risks: """{"High":9}""", job: job)], "dev"));
-        Assert.Single(Vulnerabilities.ParseScans([Scan("ca-gymlog-dev", 1, job: "caj-sectest-dev-zapfull", profile: "passive")], "dev"));
+        Assert.Empty(Vulnerabilities.ParseScans([Scan("ca-health-dev", 1, risks: """{"High":9}""", job: job)], "dev"));
+        Assert.Single(Vulnerabilities.ParseScans([Scan("ca-health-dev", 1, job: "caj-sectest-dev-zapfull", profile: "passive")], "dev"));
     }
 
     [Fact]
@@ -452,11 +452,11 @@ public class VulnerabilitiesTests
     {
         var scans = Vulnerabilities.ParseScans(
             [
-                Scan("ca-gymlog-dev", 1, risks: """{"High":3}"""),
+                Scan("ca-health-dev", 1, risks: """{"High":3}"""),
                 Scan("ca-career-dev", 1, risks: "{}", status: "error"),
                 Scan("ca-observability-dev", 1),
             ],
             "dev");
-        Assert.Equal(["Career", "Health", "Observability"], scans.Select(s => s.Title));
+        Assert.Equal(["Career", "Health standby", "Observability"], scans.Select(s => s.Title));
     }
 }

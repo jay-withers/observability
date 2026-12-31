@@ -91,6 +91,15 @@ SH
   assert_eq "$(jq -r .query "$tmp/body" | sed -n 4p)" 'let repos = dynamic(["career","renovate"]);' repos
 }
 
+# health is tagged gcp, but its standby's nightly check still posts here.
+test_heartbeats_keeps_watching_healths_standby() {
+  stub_az '[]'
+
+  run "$ROOT/scripts/check-heartbeats.sh" ws-123 sub-1
+  assert_contains "$(jq -r .query "$tmp/body")" \
+    'and Name !in~ ("health/terraform/standby")' "the standby's root is never removed"
+}
+
 test_heartbeats_lists_the_owners_repos() {
   stub_az '[]'
   export GITHUB_REPOSITORY_OWNER=someone-else
