@@ -9,7 +9,7 @@ public partial class RoutesTests
     private static List<Row> TwoGroups()
     {
         var now = DateTimeOffset.UtcNow;
-        return [.. new[] { ("rg-platform-dev", "Log Analytics", 3.0), ("rg-gymlog-dev", "Gym compute", 4.0) }
+        return [.. new[] { ("rg-platform-dev", "Log Analytics", 3.0), ("rg-health-dev", "Gym compute", 4.0) }
             .Select(c => R.Of(("UsageDate", now), ("ResourceGroup", c.Item1), ("ServiceName", c.Item2), ("Cost", c.Item3), ("Currency", "USD")))];
     }
 
@@ -144,7 +144,7 @@ public partial class RoutesTests
         Assert.Contains("Session resources", html, StringComparison.Ordinal);
         Assert.Contains("rg-platform-dev", html, StringComparison.Ordinal);
         Assert.DoesNotContain("health/terraform", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("caj-gymlog-dev-backup", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("caj-health-dev-backup", html, StringComparison.Ordinal);
         Assert.DoesNotContain("rg-career-dev", html, StringComparison.Ordinal);
         // The budget is the subscription's: its card is on Overall only.
         Assert.DoesNotContain("Forecast to month end", html, StringComparison.Ordinal);
@@ -177,7 +177,7 @@ public partial class RoutesTests
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("<div class=\"hero-number\">$7.00</div>", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"value\">$7.00</div>", html, StringComparison.Ordinal);
-        foreach (var s in new[] { "By area", "rg-platform-dev", "rg-gymlog-dev", "Log Analytics", "Gym compute" })
+        foreach (var s in new[] { "By area", "rg-platform-dev", "rg-health-dev", "Log Analytics", "Gym compute" })
         {
             Assert.Contains(s, html, StringComparison.Ordinal);
         }

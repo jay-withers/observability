@@ -7,7 +7,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
 {
     private static readonly (string Repo, string App)[] DeployApps =
     [
-        ("health", "health"),
+        ("health", "health-standby"),
         ("career", "career"),
         ("observability", "obsview"),
         ("security-testing", "scanner"),
@@ -16,9 +16,9 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
 
     private static readonly string[] Jobs =
     [
-        "caj-gymlog-dev-garmin",
-        "caj-gymlog-dev-insight",
-        "caj-gymlog-dev-backup",
+        "caj-health-dev-garmin",
+        "caj-health-dev-insight",
+        "caj-health-dev-backup",
         "caj-career-dev-backup",
         "caj-career-dev-digest",
         "caj-marketagent-dev-daily-summary",
@@ -31,7 +31,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         "azure-container-apps/terraform",
         "cloudflare/terraform",
         "github-repos/terraform",
-        "health/terraform",
+        "health/terraform/standby",
         "career/terraform",
         "market-agent/terraform",
         "observability/terraform",
@@ -55,8 +55,8 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         ("rg-platform-dev", "Log Analytics", "log-platform-dev", 0.55),
         ("rg-platform-dev", "Azure Container Apps", "cae-platform-dev", 0.20),
         ("rg-platform-dev", "Storage", "stplatformdev", 0.04),
-        ("rg-gymlog-dev", "Storage", "stgymlogdev", 0.02),
-        ("rg-gymlog-dev", "Key Vault", "kv-gymlog-dev", 0.01),
+        ("rg-health-dev", "Storage", "sthealthdev", 0.02),
+        ("rg-health-dev", "Key Vault", "kv-health-dev", 0.01),
         ("rg-career-dev", "Azure Container Apps", "ca-career-dev", 0.42),
         ("rg-career-dev", "Storage", "stcareerdev", 0.02),
         ("rg-marketagent-dev", "Azure Container Apps", "ca-marketagent-dev", 0.31),
@@ -68,9 +68,9 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
 
     private static readonly (string Workload, string Message, double Chance)[] ConsoleErrors =
     [
-        ("ca-gymlog-dev", "ERROR:    Exception in ASGI application", 0.6),
-        ("ca-gymlog-dev", "INFO:     10.0.0.4:5123 - \"GET /sessions/{n} HTTP/1.1\" 500 Internal Server Error", 0.5),
-        ("caj-gymlog-dev-garmin", "ERROR garmin: login failed (HTTP 429), retrying in {n}s", 0.4),
+        ("ca-health-dev", "ERROR:    Exception in ASGI application", 0.6),
+        ("ca-health-dev", "INFO:     10.0.0.4:5123 - \"GET /sessions/{n} HTTP/1.1\" 500 Internal Server Error", 0.5),
+        ("caj-health-dev-garmin", "ERROR garmin: login failed (HTTP 429), retrying in {n}s", 0.4),
         ("ca-career-dev", "ERROR sources: job board {n} timed out", 0.2),
         ("ca-marketagent-dev", "CRITICAL risk: order {n} rejected: position limit exceeded", 0.15),
         ("caj-sectest-dev-zap", "ERROR zap: target timed out", 0.3),
@@ -79,7 +79,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
     /// <summary>Career had a bad evening and market-agent's api is slow; the rest are healthy.</summary>
     private static readonly (string Workload, int Most, double ErrorRate, double SlowRate)[] Web =
     [
-        ("ca-gymlog-dev", 40, 0.002, 0.02),
+        ("ca-health-dev", 40, 0.002, 0.02),
         ("ca-career-dev", 25, 0.001, 0.02),
         ("ca-marketagent-dev-api", 30, 0.001, 0.09),
         ("ca-marketagent-dev-dashboard", 15, 0.0, 0.03),
@@ -377,7 +377,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
             Add("appkit", "renovate", "chore(deps): Lock file maintenance", merged, $"v0.8.{20 - week}", merged);
         }
 
-        Add("health", "feat", "feat: plan next week's sessions", now.AddDays(-2), "v0.99.0", now.AddDays(-2));
+        Add("career", "feat", "feat: sort listings by salary", now.AddDays(-2), "v0.99.0", now.AddDays(-2));
         Add("health", "fix", "fix(ci): run the tests once per push", now.AddDays(-3), "", now.AddDays(-3));
         Add("workflows", "fix", "fix: quote the release tag", now.AddHours(-4));
         (string Repo, string Severity, double Days)[] fixes =
@@ -417,14 +417,14 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
         var scanned = now.AddDays(-2);
         return
         [
-            Line(scanned, "ca-gymlog-dev", "passive", 0, 2, 3, 5),
+            Line(scanned, "ca-health-dev", "passive", 0, 2, 3, 5),
             Line(scanned.AddMinutes(9), "ca-career-dev", "passive", 0, 0, 0, 4),
             Line(scanned.AddMinutes(17), "ca-marketagent-dev-api", "passive", 0, 0, 1, 2),
             Line(scanned.AddMinutes(25), "ca-observability-dev", "passive", 0, 0, 0, 3),
-            Line(scanned.AddDays(-7), "ca-gymlog-dev", "passive", 0, 3, 3, 5),
+            Line(scanned.AddDays(-7), "ca-health-dev", "passive", 0, 3, 3, 5),
             Line(scanned.AddMinutes(33), "ca-marketagent-dev-dashboard", "passive", 0, 0, 0, 0, status: "error"),
             Line(now.AddDays(-1), "ca-career-dev", "active", 1, 0, 0, 0, job: "caj-sectest-dev-zapfull"),
-            Line(now.AddDays(-1), "ca-gymlog-dev", "passive", 0, 0, 0, 0, job: "caj-gymlog-dev-garmin"),
+            Line(now.AddDays(-1), "ca-health-dev", "passive", 0, 0, 0, 0, job: "caj-health-dev-garmin"),
         ];
     }
 
@@ -432,7 +432,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
     [
         Make(("Job", "caj-sectest-dev-zap"), ("Reason", "BackoffLimitExceeded"), ("Failures", 3L), ("LastFailure", now.AddHours(-30)), ("Sample", "Job has reached the specified backoff limit")),
         Make(("Job", "ca-career-dev"), ("Reason", "ContainerCrashing"), ("Failures", 2L), ("LastFailure", now.AddDays(-2)), ("Sample", "Container 'career' was terminated with exit code 3")),
-        Make(("Job", "caj-gymlog-dev-garmin"), ("Reason", "ContainerCrashing"), ("Failures", 1L), ("LastFailure", now.AddDays(-4)), ("Sample", "Container 'gymlog' was terminated with exit code 1")),
+        Make(("Job", "caj-health-dev-garmin"), ("Reason", "ContainerCrashing"), ("Failures", 1L), ("LastFailure", now.AddDays(-4)), ("Sample", "Container 'gymlog' was terminated with exit code 1")),
     ];
 
     private static List<Row> CostRows(DateTimeOffset now, TimeSpan timespan, Random rng)
@@ -553,7 +553,7 @@ public sealed class DemoLogs(DateTimeOffset? now = null, int seed = 7) : ILogsSo
                     continue;
                 }
 
-                var failed = (job == "caj-sectest-dev-zap" && back < 2) || (job == "caj-gymlog-dev-garmin" && rng.NextDouble() < 0.04);
+                var failed = (job == "caj-sectest-dev-zap" && back < 2) || (job == "caj-health-dev-garmin" && rng.NextDouble() < 0.04);
                 rows.Add(Make(
                     ("Job", job),
                     ("Execution", $"{job}-{rng.Next(0, 1 << 24):x6}"),

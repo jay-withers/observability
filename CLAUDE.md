@@ -285,7 +285,9 @@ and workspace resolved by name, never by remote state.
   drift rows would land on Platform as unowned. Deploy rows go through
   `Apps.ParseDeploys`, which reads the old name as the slug so old and new
   deploys make one lane, and `/apps/<former>` and `/slo/<former>` redirect
-  (303) to the slug. Only the deploy query is required on the app pages; on Platform
+  (303) to the slug. health runs on Google Cloud, so its row is its Azure standby's
+  (`Standby`): only that app's deploys count there, and Delivery ships health's
+  changes on release. Only the deploy query is required on the app pages; on Platform
   none is, and each failure renders a "couldn't read" card. The old
   `/deployments`, `/ops` and `/costs` (to `/overall`) redirect (303, not 301: browsers keep
   a permanent redirect for good). The session, cost-feed, vuln-feed and delivery-feed checks write a

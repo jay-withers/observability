@@ -20,11 +20,11 @@ public class AppsTests
     [Fact]
     public void Workloads_match_on_the_container_apps_naming()
     {
-        Assert.True(Gym.OwnsWorkload("ca-gymlog-dev"));
-        Assert.True(Gym.OwnsWorkload("caj-gymlog-dev-backup"));
-        Assert.True(Gym.OwnsWorkload("CAJ-GYMLOG-DEV-GARMIN"));
-        Assert.False(Gym.OwnsWorkload("gymlog-dev"));
-        Assert.False(Gym.OwnsWorkload("ca-gymlogx-dev"));
+        Assert.True(Gym.OwnsWorkload("ca-health-dev"));
+        Assert.True(Gym.OwnsWorkload("caj-health-dev-backup"));
+        Assert.True(Gym.OwnsWorkload("CAJ-HEALTH-DEV-GARMIN"));
+        Assert.False(Gym.OwnsWorkload("health-dev"));
+        Assert.False(Gym.OwnsWorkload("ca-healthx-dev"));
     }
 
     [Fact]
@@ -43,12 +43,12 @@ public class AppsTests
     [Fact]
     public void Ops_events_by_root_job_check_and_host() =>
         Assert.Equal(
-            ["health/terraform", "caj-gymlog-dev-backup", "check: drift gym-log/terraform", "health.jaywithers.uk"],
+            ["health/terraform", "caj-health-dev-backup", "check: drift gym-log/terraform", "health.jaywithers.uk"],
             Names(
                 Event("drift", "health/terraform"),
                 Event("drift", "health-extra/terraform"),
                 Event("drift", "azure-landingzone/hub"),
-                Event("heartbeat", "caj-gymlog-dev-backup"),
+                Event("heartbeat", "caj-health-dev-backup"),
                 Event("heartbeat", "caj-career-dev-backup"),
                 Event("heartbeat", "check: drift gym-log/terraform"),
                 Event("heartbeat", "check: expiry"),
@@ -63,11 +63,11 @@ public class AppsTests
     {
         FailedRun[] runs =
         [
-            new("caj-gymlog-dev-garmin", "BackoffLimitExceeded", 1, Now, ""),
-            new("ca-gymlog-dev", "ContainerCrashing", 2, Now, ""),
+            new("caj-health-dev-garmin", "BackoffLimitExceeded", 1, Now, ""),
+            new("ca-health-dev", "ContainerCrashing", 2, Now, ""),
             new("caj-sectest-dev-zap", "BackoffLimitExceeded", 1, Now, ""),
         ];
-        Assert.Equal(["caj-gymlog-dev-garmin", "ca-gymlog-dev"], Apps.FailedRunsFor(Gym, runs)!.Select(r => r.Job));
+        Assert.Equal(["caj-health-dev-garmin", "ca-health-dev"], Apps.FailedRunsFor(Gym, runs)!.Select(r => r.Job));
         Assert.Null(Apps.FailedRunsFor(Gym, null));
     }
 
@@ -76,7 +76,7 @@ public class AppsTests
     {
         var costs = Costs.Parse(
         [
-            R.Of(("UsageDate", Now), ("ResourceGroup", "RG-GYMLOG-DEV"), ("ServiceName", "s"), ("Cost", 1.0)),
+            R.Of(("UsageDate", Now), ("ResourceGroup", "RG-HEALTH-DEV"), ("ServiceName", "s"), ("Cost", 1.0)),
             R.Of(("UsageDate", Now), ("ResourceGroup", "rg-platform-dev"), ("ServiceName", "s"), ("Cost", 9.0)),
         ]);
         Assert.Equal([1.0], Apps.CostsFor(Gym, costs).Select(c => c.Amount));
@@ -87,13 +87,13 @@ public class AppsTests
     {
         var deploys = Deployments.Parse(
         [
-            R.Of(("TimeGenerated", Now.AddHours(-1)), ("Repo", "health"), ("Outcome", "success")),
-            R.Of(("TimeGenerated", Now.AddHours(-2)), ("Repo", "health"), ("Outcome", "failed")),
-            R.Of(("TimeGenerated", Now.AddDays(-9)), ("Repo", "health"), ("Outcome", "success")),
+            R.Of(("TimeGenerated", Now.AddHours(-1)), ("Repo", "health"), ("App", "health-standby"), ("Outcome", "success")),
+            R.Of(("TimeGenerated", Now.AddHours(-2)), ("Repo", "health"), ("App", "health-standby"), ("Outcome", "failed")),
+            R.Of(("TimeGenerated", Now.AddDays(-9)), ("Repo", "health"), ("App", "health-standby"), ("Outcome", "success")),
             R.Of(("TimeGenerated", Now), ("Repo", "career"), ("Outcome", "success")),
         ]);
-        var current = Ops.Latest(Ops.Parse([Event("heartbeat", "caj-gymlog-dev-backup", "overdue")]), Now).Values.ToList();
-        var totals = new Dictionary<string, int> { ["ca-gymlog-dev"] = 4, ["caj-gymlog-dev-backup"] = 1, ["ca-career-dev"] = 9 };
+        var current = Ops.Latest(Ops.Parse([Event("heartbeat", "caj-health-dev-backup", "overdue")]), Now).Values.ToList();
+        var totals = new Dictionary<string, int> { ["ca-health-dev"] = 4, ["caj-health-dev-backup"] = 1, ["ca-career-dev"] = 9 };
         var since = Deployments.RangeStart(7, Now);
         Assert.Equal(R.At("2026-11-11T00:00:00Z"), since);
         var s = Apps.Summarise(Gym, deploys, since, current, 1.5, totals);
@@ -102,6 +102,30 @@ public class AppsTests
         s = Apps.Summarise(Gym, deploys, since, null, null, null);
         Assert.Equal(((int?)null, (double?)null, (int?)null), (s.Problems, s.Spend, s.Errors));
     }
+
+    // --- health's standby ---------------------------------------------------------
+
+    [Fact]
+    public void Healths_card_counts_only_its_standbys_deploys()
+    {
+        var deploys = Deployments.Parse(
+        [
+            R.Of(("TimeGenerated", Now), ("Repo", "health"), ("App", "health-standby"), ("Outcome", "success")),
+            R.Of(("TimeGenerated", Now), ("Repo", "health"), ("App", "health"), ("Outcome", "failed")),
+        ]);
+        Assert.Equal(["health-standby"], Apps.DeploysFor(Gym, deploys).Select(d => d.App));
+        Assert.Equal("Health standby", Gym.Title);
+        Assert.Equal("health", Apps.RepoTitle("health"));
+        Assert.Equal("Career", Apps.RepoTitle("career"));
+    }
+
+    [Fact]
+    public void The_certificate_behind_the_proxy_is_its_apps_too() =>
+        Assert.Equal(
+            ["health.jaywithers.uk at ghs.googlehosted.com"],
+            Names(
+                Event("expiry", "health.jaywithers.uk at ghs.googlehosted.com"),
+                Event("expiry", "health.jaywithers.uk.example at ghs.googlehosted.com")));
 
     // --- the platform --------------------------------------------------------
 
@@ -114,7 +138,7 @@ public class AppsTests
                 Event("drift", "azure-landingzone/hub"),
                 Event("drift", "cloudflare/terraform"),
                 Event("drift", "health/terraform"),
-                Event("heartbeat", "caj-gymlog-dev-backup"),
+                Event("heartbeat", "caj-health-dev-backup"),
                 Event("heartbeat", "check: drift azure-container-apps/terraform"),
                 Event("heartbeat", "check: drift career/terraform"),
                 Event("expiry", "health.jaywithers.uk"),
@@ -143,17 +167,17 @@ public class AppsTests
     public void Platform_failed_runs_leave_out_app_workloads()
     {
         Assert.Null(Apps.PlatformFailedRuns(null));
-        var runs = new[] { "caj-gymlog-dev-backup", "ca-career-dev", "caj-platform-dev-sweep" }.Select(j => new FailedRun(j, "Error", 1, Now, ""));
+        var runs = new[] { "caj-health-dev-backup", "ca-career-dev", "caj-platform-dev-sweep" }.Select(j => new FailedRun(j, "Error", 1, Now, ""));
         Assert.Equal(["caj-platform-dev-sweep"], Apps.PlatformFailedRuns(runs)!.Select(r => r.Job));
     }
 
     [Fact]
     public void Platform_costs_are_the_groups_no_app_owns()
     {
-        var rows = Costs.Parse(new[] { "rg-platform-dev", "RG-GYMLOG-DEV", "rg-aks-dev", "rg-hub-dev" }
+        var rows = Costs.Parse(new[] { "rg-platform-dev", "RG-HEALTH-DEV", "rg-aks-dev", "rg-hub-dev" }
             .Select(rg => R.Of(("UsageDate", Now), ("ResourceGroup", rg), ("ServiceName", "s"), ("Cost", 1.0), ("Currency", "USD"))));
         Assert.Equal(["rg-platform-dev", "rg-aks-dev", "rg-hub-dev"], Apps.PlatformCosts(rows).Select(c => c.ResourceGroup));
-        Assert.Equal(["rg-gymlog-dev"], Apps.CostsFor(Gym, rows).Select(c => c.ResourceGroup));
+        Assert.Equal(["rg-health-dev"], Apps.CostsFor(Gym, rows).Select(c => c.ResourceGroup));
     }
 
     /// <summary>
@@ -181,15 +205,14 @@ public class AppsTests
     [Fact]
     public void A_former_names_deploys_read_as_the_app_so_they_make_one_lane()
     {
-        var mine = Apps.DeploysFor(Gym, Apps.ParseDeploys(
+        var mine = Apps.ParseDeploys(
         [
             R.Of(("TimeGenerated", Now), ("Repo", "health"), ("App", "health"), ("Outcome", "success")),
             R.Of(("TimeGenerated", Now.AddDays(-1)), ("Repo", "gym-log"), ("App", "gym-log"), ("Outcome", "failed")),
             R.Of(("TimeGenerated", Now.AddDays(-2)), ("Repo", "gym-log"), ("Outcome", "success")),
             // An App named for something else is kept, as the label shows it.
             R.Of(("TimeGenerated", Now.AddDays(-3)), ("Repo", "gym-log"), ("App", "worker"), ("Outcome", "success")),
-            R.Of(("TimeGenerated", Now), ("Repo", "career"), ("Outcome", "success")),
-        ]));
+        ]);
         Assert.Equal(["health", "health", "health", "health / worker"], mine.Select(d => d.Label));
         Assert.Equal(["health", "health / worker"], Deployments.Build(mine, 7, Now).Apps.Select(a => a.Label));
     }

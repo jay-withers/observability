@@ -305,7 +305,7 @@ public static class Vulnerabilities
             .ThenBy(f => f.RuleId, StringComparer.Ordinal)
             .ToList();
         var byTool = open.GroupBy(f => f.Tool, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        return new RepoSecurity(repo, Apps.Find(repo) is { } app && app.Slug == repo ? app.Title : repo, open, waivers, byTool, all.Any(f => f.Unscanned));
+        return new RepoSecurity(repo, Apps.Find(repo)?.Slug == repo ? Apps.RepoTitle(repo) : repo, open, waivers, byTool, all.Any(f => f.Unscanned));
     }
 
     /// <summary>Failed scans first, then worst first.</summary>

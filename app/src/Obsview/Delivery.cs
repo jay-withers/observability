@@ -195,7 +195,8 @@ public static partial class Delivery
             .GroupBy(r => r.Repo, StringComparer.Ordinal)
             .SelectMany(g =>
             {
-                var mine = deploys is not null && IsApp(g.Key) ? byRepo[g.Key].ToList() : null;
+                // A standby goes live after the real app, or not at all.
+                var mine = deploys is not null && Apps.All.Any(a => a.Slug == g.Key && a.Standby is null) ? byRepo[g.Key].ToList() : null;
                 return g.Select(r => Ship(r, mine));
             })
             .Where(c => c.Shipped is not { } at || Times.Day(at) >= first)
@@ -204,7 +205,7 @@ public static partial class Delivery
             .GroupBy(c => c.Row.Repo, StringComparer.Ordinal)
             .Select(g => new RepoShipped(
                 g.Key,
-                Apps.Find(g.Key)?.Title ?? g.Key,
+                Apps.RepoTitle(g.Key),
                 [.. g.Where(c => c.Row.Kind != "renovate")
                     .OrderByDescending(c => c.Shipped is null)
                     .ThenByDescending(c => c.Shipped ?? c.Row.HappenedAt)],

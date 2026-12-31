@@ -11,6 +11,7 @@ case "\$1" in
   s_client)
     while ((\$#)); do
       if [[ "\$1" == -servername ]]; then echo "\$2"; fi
+      if [[ "\$1" == -connect ]]; then echo "\$2" >>"$tmp/connects"; fi
       shift
     done
     ;;
@@ -67,4 +68,19 @@ test_expiry_warn_days_is_configurable() {
 
   EXPIRY_WARN_DAYS=3 run "$ROOT/scripts/check-expiry.sh" "$tmp/hosts"
   assert_eq "$(field '.[0].Status')" ok "status with a 3-day warning"
+}
+
+# A proxied host answers with Cloudflare's certificate, so the origin's own is asked for behind it.
+test_expiry_asks_another_server_for_the_hosts_certificate() {
+  stub_openssl
+  cert good.example 90
+  echo "good.example at origin.example" >"$tmp/hosts"
+
+  run "$ROOT/scripts/check-expiry.sh" "$tmp/hosts"
+  assert_eq "$(cat "$tmp/connects")" origin.example:443 "server asked"
+  assert_eq "$(field '.[0] | "\(.Name)|\(.Status)"')" "good.example at origin.example|ok" "Name and Status"
+}
+
+test_expiry_covers_googles_certificate_for_health() {
+  assert_contains "$(cat "$ROOT/scripts/expiry-hosts.txt")" "health.jaywithers.uk at ghs.googlehosted.com" hosts
 }

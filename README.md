@@ -95,7 +95,8 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
 - **Certificate expiry is checked here, nightly.** `schedule-expiry.yml` runs
   `scripts/check-expiry.sh` over `scripts/expiry-hosts.txt` (a TLS handshake
   per host, which doesn't wake a scale-to-zero app) and records one
-  `OpsEvents_CL` row per host. `make expiry` prints the same rows locally. Add
+  `OpsEvents_CL` row per host. A proxied host shows only Cloudflare's certificate, so
+  `host at server` asks the server behind it. `make expiry` prints the same rows locally. Add
   a host to the file when a custom domain is bound.
 - **Job heartbeats are computed here, daily.** `schedule-heartbeats.yml` runs
   `scripts/check-heartbeats.sh`, which learns each job's cadence from 30 days
@@ -111,8 +112,8 @@ formatting. The .NET SDK comes from `mise.toml` (`make install`).
   records a `check:` heartbeat for each daily check that writes `OpsEvents_CL`
   (each root's drift, cost-feed, vuln-feed, delivery-feed, expiry, session), `overdue` after 36 hours
   without a row, so a run that dies before it can post isn't silent. A drift
-  root whose repo is renamed, archived, deleted, on Google Cloud (health's) or
-  on AWS (repo-agent's) reads `removed` instead: `gh repo list` gives the live
+  root whose repo is renamed, archived, deleted, on Google Cloud (finances') or
+  on AWS (repo-agent's) reads `removed` instead, except health's Azure standby: `gh repo list` gives the live
   repos, less those with the `gcp` or `aws` topic.
   `scripts/post-ops-events.sh` posts the rows for every scheduled check.
 - **Session resources are checked here, nightly.** `schedule-session-resources.yml`

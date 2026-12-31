@@ -74,7 +74,7 @@ public partial class RoutesTests
         using var app = new TestApp();
         using var client = await app.SignedIn();
         var html = await Text(client, "/apps/health");
-        Assert.Contains("caj-gymlog-dev-backup", html, StringComparison.Ordinal);
+        Assert.Contains("caj-health-dev-backup", html, StringComparison.Ordinal);
         Assert.DoesNotContain("caj-career-dev-backup", html, StringComparison.Ordinal);
         Assert.DoesNotContain("rg-platform-dev", html, StringComparison.Ordinal);
         Assert.Contains("GET /sessions/N → 500", html, StringComparison.Ordinal);
@@ -326,8 +326,8 @@ public partial class RoutesTests
         var now = DateTimeOffset.UtcNow;
         // health: every deploy fails (budget spent); career: all good.
         List<Row> rows = [.. from h in Enumerable.Range(1, 3)
-                             from d in new[] { ("health", "failed"), ("career", "success") }
-                             select R.Of(("TimeGenerated", now.AddHours(-h)), ("Repo", d.Item1), ("App", d.Item1), ("Outcome", d.Item2), ("Trigger", "merge"))];
+                             from d in new[] { ("health", "health-standby", "failed"), ("career", "career", "success") }
+                             select R.Of(("TimeGenerated", now.AddHours(-h)), ("Repo", d.Item1), ("App", d.Item2), ("Outcome", d.Item3), ("Trigger", "merge"))];
         using var app = new TestApp { Source = new FakeSource { Rows = (kql, _) => kql.StartsWith("Deployments_CL", StringComparison.Ordinal) ? rows : [] } };
         using var client = await app.SignedIn();
         var tile = HomeSloTile().Match(await Text(client, "/"));

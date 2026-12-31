@@ -65,7 +65,7 @@ public static class Costs
     public static readonly IReadOnlyDictionary<string, string> Areas = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["rg-platform-dev"] = "platform",
-        ["rg-gymlog-dev"] = "apps",
+        ["rg-health-dev"] = "apps",
         ["rg-career-dev"] = "apps",
         ["rg-finances-dev"] = "apps",
         ["rg-sectest-dev"] = "apps",

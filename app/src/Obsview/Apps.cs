@@ -1,7 +1,7 @@
 namespace Obsview;
 
-/// <summary><c>Prefix</c> is the Terraform <c>project_name</c>, which a rename leaves alone.</summary>
-public sealed record App(string Slug, string Title, string Prefix, IReadOnlyList<string>? Hosts = null, bool Serves = true, IReadOnlyList<string>? Former = null)
+/// <summary><c>Prefix</c> is the Terraform <c>project_name</c>, which a rename leaves alone. <c>Standby</c> is the app its repo deploys here for when the real one, on another cloud, fails.</summary>
+public sealed record App(string Slug, string Title, string Prefix, IReadOnlyList<string>? Hosts = null, bool Serves = true, IReadOnlyList<string>? Former = null, string? Standby = null)
 {
     public IReadOnlyList<string> HostNames => Hosts ?? [];
 
@@ -19,6 +19,10 @@ public sealed record App(string Slug, string Title, string Prefix, IReadOnlyList
         return lower.StartsWith($"ca-{Prefix}-", StringComparison.Ordinal) || lower.StartsWith($"caj-{Prefix}-", StringComparison.Ordinal);
     }
 
+    /// <summary>A certificate asked of another server is recorded as "host at server".</summary>
+    public bool OwnsCertificate(string name) =>
+        HostNames.Any(h => name == h || name.StartsWith(h + " at ", StringComparison.Ordinal));
+
     public bool OwnsRoot(string root)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -34,7 +38,7 @@ public static class Apps
 {
     public static readonly IReadOnlyList<App> All =
     [
-        new("health", "Health", "gymlog", ["health.jaywithers.uk"], Former: ["gym-log"]),
+        new("health", "Health standby", "health", ["health.jaywithers.uk"], Former: ["gym-log"], Standby: "health-standby"),
         new("career", "Career", "career", ["career.jaywithers.uk"]),
         new("market-agent", "Market agent", "marketagent", ["marketagent.jaywithers.uk"]),
         new("security-testing", "Security testing", "sectest", Serves: false),
@@ -47,6 +51,9 @@ public static class Apps
 
     public static App? Find(string slug) => BySlug.GetValueOrDefault(slug);
 
+    /// <summary>The name for all of a repo's work, so never a standby's.</summary>
+    public static string RepoTitle(string repo) => Find(repo) is { Standby: null } app ? app.Title : repo;
+
     /// <summary>A former repo name reads as the slug, else one app's deploys would be two lanes either side of a rename.</summary>
     public static List<Deploy> ParseDeploys(IEnumerable<Row> rows) =>
         [.. Deployments.Parse(rows).Select(d => ByFormer.TryGetValue(d.Repo, out var app)
@@ -54,7 +61,7 @@ public static class Apps
             : d)];
 
     /// <summary>From <see cref="ParseDeploys"/>, so a former name already reads as the slug.</summary>
-    public static List<Deploy> DeploysFor(App app, IEnumerable<Deploy> deploys) => [.. deploys.Where(d => d.Repo == app.Slug)];
+    public static List<Deploy> DeploysFor(App app, IEnumerable<Deploy> deploys) => [.. deploys.Where(d => d.Repo == app.Slug && (app.Standby is null || d.App == app.Standby))];
 
     public static bool OwnsEvent(App app, OpsEvent e)
     {
@@ -66,7 +73,7 @@ public static class Apps
             "drift" => app.OwnsRoot(e.Name),
             "heartbeat" when e.Name.StartsWith(driftCheck, StringComparison.Ordinal) => app.OwnsRoot(e.Name[driftCheck.Length..]),
             "heartbeat" => app.OwnsWorkload(e.Name),
-            "expiry" => app.HostNames.Contains(e.Name),
+            "expiry" => app.OwnsCertificate(e.Name),
             _ => false,
         };
     }
