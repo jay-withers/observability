@@ -61,7 +61,14 @@ public static class Apps
             : d)];
 
     /// <summary>From <see cref="ParseDeploys"/>, so a former name already reads as the slug.</summary>
-    public static List<Deploy> DeploysFor(App app, IEnumerable<Deploy> deploys) => [.. deploys.Where(d => d.Repo == app.Slug && (app.Standby is null || d.App == app.Standby))];
+    public static List<Deploy> DeploysFor(App app, IEnumerable<Deploy> deploys) => [.. deploys.Where(d => OwnsDeploy(app, d))];
+
+    public static bool OwnsDeploy(App app, Deploy d)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(d);
+        return d.Repo == app.Slug && (app.Standby is null || d.App == app.Standby);
+    }
 
     public static bool OwnsEvent(App app, OpsEvent e)
     {

@@ -22,14 +22,15 @@ while read -r line; do
   if [[ "$at" == at ]]; then name="$host at $server"; else server="$host"; fi
 
   if end="$(echo | timeout 20 openssl s_client -connect "$server:443" -servername "$host" 2>/dev/null \
-    | openssl x509 -noout -enddate 2>/dev/null)"; then
+    | openssl x509 -noout -enddate -checkhost "$host" 2>/dev/null)" && [[ "$end" == *"does match certificate"* ]]; then
+    end="${end%%$'\n'*}"
     end="${end#notAfter=}"
     days=$(( ($(date -u -d "$end" +%s) - now) / 86400 ))
     if (( days < warn_days )); then status=expiring; else status=ok; fi
     detail="Certificate expires $(date -u -d "$end" +%Y-%m-%d) ($days days)."
   else
     status=failed
-    detail="No TLS certificate from $server:443."
+    detail="No TLS certificate for $host from $server:443."
   fi
   echo "$name: $status - $detail" >&2
 

@@ -19,6 +19,8 @@ case "\$1" in
     read -r host || true
     [[ -n "\$host" && -f "$tmp/certs/\$host" ]] || exit 1
     echo "notAfter=\$(cat "$tmp/certs/\$host")"
+    if [[ "\$host" == other.* ]]; then not="NOT "; fi
+    echo "Hostname \$host does \${not:-}match certificate"
     ;;
 esac
 SH
@@ -56,7 +58,7 @@ test_expiry_statuses() {
     "hosts, with comments and blank lines skipped"
   assert_eq "$(field '[.[].Status] | join(",")')" ok,expiring,failed statuses
   assert_contains "$(field '.[0].Detail')" "Certificate expires $(date -u -d '+90 days' +%Y-%m-%d)" Detail
-  assert_eq "$(field '.[2].Detail')" "No TLS certificate from down.example:443." "failed Detail"
+  assert_eq "$(field '.[2].Detail')" "No TLS certificate for down.example from down.example:443." "failed Detail"
   assert_eq "$(field '[.[] | .Kind, .Repo, .RunUrl] | unique | join(",")')" \
     "expiry,https://run.example/1,observability" "Kind, Repo and RunUrl"
 }
@@ -83,4 +85,14 @@ test_expiry_asks_another_server_for_the_hosts_certificate() {
 
 test_expiry_covers_googles_certificate_for_health() {
   assert_contains "$(cat "$ROOT/scripts/expiry-hosts.txt")" "health.jaywithers.uk at ghs.googlehosted.com" hosts
+}
+
+test_expiry_fails_a_certificate_for_another_name() {
+  stub_openssl
+  cert other.example 90
+  echo other.example >"$tmp/hosts"
+
+  run "$ROOT/scripts/check-expiry.sh" "$tmp/hosts"
+  assert_eq "$(field '.[0] | "\(.Status)|\(.Detail)"')" \
+    "failed|No TLS certificate for other.example from other.example:443." "Status and Detail"
 }

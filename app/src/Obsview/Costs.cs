@@ -66,6 +66,7 @@ public static class Costs
     {
         ["rg-platform-dev"] = "platform",
         ["rg-health-dev"] = "apps",
+        ["rg-gymlog-dev"] = "apps",
         ["rg-career-dev"] = "apps",
         ["rg-finances-dev"] = "apps",
         ["rg-sectest-dev"] = "apps",
